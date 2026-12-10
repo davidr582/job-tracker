@@ -3,6 +3,7 @@ package io.github.davidr582.jobtracker.common;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -45,6 +46,28 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleNotFound(ResourceNotFoundException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
         problem.setTitle("Ressource nicht gefunden");
+        return problem;
+    }
+
+    /**
+     * 409 Conflict: Die Anfrage passt nicht zum aktuellen Zustand der Daten.
+     * Unterklassen (z. B. verbotener Statuswechsel) liefern über details()
+     * zusätzliche Felder, die wir einfach mit in die Antwort schreiben.
+     */
+    @ExceptionHandler(ConflictException.class)
+    public ProblemDetail handleConflict(ConflictException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle(ex.title());
+        ex.details().forEach(problem::setProperty);
+        return problem;
+    }
+
+    /** z. B. {@code ?sort=gibtsNicht}: Sortieren nach einem unbekannten Feld → 400 statt 500. */
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ProblemDetail handleUnknownProperty(PropertyReferenceException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, "Unbekanntes Feld: '%s'".formatted(ex.getPropertyName()));
+        problem.setTitle("Ungültige Anfrage");
         return problem;
     }
 

@@ -4,7 +4,12 @@ import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
 import io.github.davidr582.jobtracker.application.dto.CreateApplicationRequest;
 import io.github.davidr582.jobtracker.application.dto.UpdateApplicationRequest;
 import io.github.davidr582.jobtracker.common.ResourceNotFoundException;
-import java.util.List;
+import io.github.davidr582.jobtracker.company.Company;
+import io.github.davidr582.jobtracker.company.CompanyService;
+import java.time.Clock;
+import java.time.LocalDate;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,8 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Geschäftslogik rund um Bewerbungen.
  *
  * <p>Der Service kennt weder HTTP noch JSON. Er arbeitet mit DTOs nach außen und
- * mit Entities nach innen. So lässt er sich später leicht testen und könnte auch
- * von einer Web-Oberfläche (Etappe 7) wiederverwendet werden.
+ * mit Entities nach innen.
  *
  * <p>{@code @Transactional(readOnly = true)} auf Klassenebene: Jede Methode läuft
  * in einer lesenden Transaktion. Schreibende Methoden überschreiben das mit
@@ -26,20 +30,29 @@ public class JobApplicationService {
     private static final String RESOURCE_NAME = "Bewerbung";
 
     private final JobApplicationRepository repository;
+    private final CompanyService companyService;
+    private final Clock clock;
 
-    /**
-     * Constructor Injection: Spring sieht, dass der Service ein Repository braucht,
-     * und übergibt es beim Erzeugen automatisch. Bei nur einem Konstruktor ist
-     * keine Annotation (@Autowired) nötig.
-     */
-    public JobApplicationService(JobApplicationRepository repository) {
+    public JobApplicationService(JobApplicationRepository repository, CompanyService companyService, Clock clock) {
         this.repository = repository;
+        this.companyService = companyService;
+        this.clock = clock;
     }
 
-    public List<ApplicationResponse> findAll() {
-        return repository.findAll().stream()
-                .map(JobApplicationMapper::toResponse)
-                .toList();
+    /**
+     * Gefilterte, seitenweise Liste. {@link Pageable} enthält Seitennummer,
+     * Seitengröße und Sortierung, die Spring aus den URL-Parametern
+     * {@code ?page=0&size=20&sort=appliedOn,desc} baut.
+     */
+    public Page<ApplicationResponse> findAll(ApplicationFilter filter, Pageable pageable) {
+        return repository.findAll(JobApplicationSpecifications.matching(filter), pageable)
+                .map(JobApplicationMapper::toResponse);
+    }
+
+    /** Bewerbungen einer Firma. 404, wenn es die Firma nicht gibt (statt einer leeren Liste). */
+    public Page<ApplicationResponse> findByCompany(Long companyId, Pageable pageable) {
+        companyService.getEntity(companyId);
+        return findAll(ApplicationFilter.forCompany(companyId), pageable);
     }
 
     public ApplicationResponse findById(Long id) {
@@ -48,18 +61,26 @@ public class JobApplicationService {
 
     @Transactional
     public ApplicationResponse create(CreateApplicationRequest request) {
-        JobApplication saved = repository.save(JobApplicationMapper.toEntity(request));
+        Company company = companyService.getEntity(request.companyId());
+        JobApplication saved = repository.save(JobApplicationMapper.toEntity(request, company));
         return JobApplicationMapper.toResponse(saved);
     }
 
     @Transactional
     public ApplicationResponse update(Long id, UpdateApplicationRequest request) {
         JobApplication entity = getOrThrow(id);
-        JobApplicationMapper.updateEntity(entity, request);
-        // Kein repository.save() nötig: Die Entity ist "managed". Hibernate merkt sich
-        // Änderungen und schreibt sie am Ende der Transaktion selbst in die Datenbank
-        // ("Dirty Checking").
-        return JobApplicationMapper.toResponse(entity);
+        Company company = companyService.getEntity(request.companyId());
+        JobApplicationMapper.updateEntity(entity, request, company);
+        // saveAndFlush: Änderungen sofort in die Datenbank schreiben, damit
+        // updatedAt in der Antwort schon den neuen Zeitstempel hat.
+        return JobApplicationMapper.toResponse(repository.saveAndFlush(entity));
+    }
+
+    @Transactional
+    public ApplicationResponse changeStatus(Long id, ApplicationStatus target) {
+        JobApplication entity = getOrThrow(id);
+        entity.changeStatus(target, LocalDate.now(clock));
+        return JobApplicationMapper.toResponse(repository.saveAndFlush(entity));
     }
 
     @Transactional
