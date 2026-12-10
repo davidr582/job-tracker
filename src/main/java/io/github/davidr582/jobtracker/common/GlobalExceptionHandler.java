@@ -9,6 +9,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -59,6 +62,43 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         problem.setTitle(ex.title());
         ex.details().forEach(problem::setProperty);
+        return problem;
+    }
+
+    @ExceptionHandler(BadRequestException.class)
+    public ProblemDetail handleBadRequest(BadRequestException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        problem.setTitle("Ungültige Eingabe");
+        return problem;
+    }
+
+    /**
+     * 401 Unauthorized: kein, ein abgelaufenes oder ein gefälschtes Token, oder ein
+     * falsches Passwort beim Login. Der Header {@code WWW-Authenticate: Bearer} sagt
+     * dem Client laut HTTP-Standard, WIE er sich anmelden soll.
+     *
+     * <p>Bei falschen Zugangsdaten zeigen wir die Meldung (die ist bewusst allgemein
+     * gehalten). Bei Token-Fehlern nicht: Details wie "Signatur ungültig" helfen nur
+     * einem Angreifer beim Ausprobieren.
+     */
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ProblemDetail> handleAuthentication(AuthenticationException ex) {
+        String detail = ex instanceof BadCredentialsException
+                ? ex.getMessage()
+                : "Für diese Anfrage ist ein gültiges Token nötig.";
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, detail);
+        problem.setTitle("Nicht angemeldet");
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+                .body(problem);
+    }
+
+    /** 403 Forbidden: angemeldet, aber ohne die nötige Rolle (z. B. kein ADMIN). */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail handleAccessDenied(AccessDeniedException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.FORBIDDEN, "Dafür fehlt dir die Berechtigung.");
+        problem.setTitle("Zugriff verweigert");
         return problem;
     }
 

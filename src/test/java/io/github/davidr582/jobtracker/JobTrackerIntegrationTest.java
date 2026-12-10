@@ -6,6 +6,8 @@ import com.jayway.jsonpath.JsonPath;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -14,6 +16,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -21,11 +24,12 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 /**
- * Integrationstest: die KOMPLETTE Anwendung (Controller → Service → Repository →
- * PostgreSQL im Container) in einem realistischen Ablauf.
+ * Integrationstest: die KOMPLETTE Anwendung (Security-Filter → Controller → Service
+ * → Repository → PostgreSQL im Container) in realistischen Abläufen.
  *
- * <p>Ersetzt den generierten "contextLoads"-Test: Startet die App nicht, schlägt
- * dieser Test ebenfalls fehl, prüft aber zusätzlich echtes Verhalten.
+ * <p>Hier laufen echte Tokens: Jeder Test registriert einen eigenen Nutzer, meldet
+ * sich an und schickt das signierte JWT bei jeder Anfrage mit, genau wie später
+ * das Frontend.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -45,6 +49,16 @@ class JobTrackerIntegrationTest {
 
     @Autowired
     private MockMvcTester mvc;
+
+    /** "Bearer eyJ..." des Nutzers, der im aktuellen Test angemeldet ist. */
+    private String bearer;
+
+    @BeforeEach
+    void registerAndLogin() throws Exception {
+        bearer = registerAndLogin(uniqueEmail());
+    }
+
+    // ------------------------------------------------------------------ Fachlicher Ablauf
 
     @Test
     void fullApplicationLifecycle() throws Exception {
@@ -72,25 +86,25 @@ class JobTrackerIntegrationTest {
         assertThat(changeStatus(applicationId, "WISHLIST")).hasStatus(HttpStatus.CONFLICT);
 
         // 6. Filter findet die Bewerbung
-        assertThat(mvc.get().uri("/api/applications?status=INTERVIEW&companyId=" + companyId))
+        assertThat(get("/api/applications?status=INTERVIEW&companyId=" + companyId))
                 .hasStatusOk()
                 .bodyJson().extractingPath("$.page.totalElements").isEqualTo(1);
 
         // 7. ... ebenso der Firmen-Endpunkt
-        assertThat(mvc.get().uri("/api/companies/" + companyId + "/applications"))
+        assertThat(get("/api/companies/" + companyId + "/applications"))
                 .hasStatusOk()
                 .bodyJson().extractingPath("$.content[0].position").isEqualTo("Backend Developer");
 
         // 8. Firma mit Bewerbung kann nicht gelöscht werden
-        assertThat(mvc.delete().uri("/api/companies/" + companyId)).hasStatus(HttpStatus.CONFLICT);
+        assertThat(delete("/api/companies/" + companyId)).hasStatus(HttpStatus.CONFLICT);
 
         // 9. Erst Bewerbung, dann Firma löschen
-        assertThat(mvc.delete().uri("/api/applications/" + applicationId)).hasStatus(HttpStatus.NO_CONTENT);
-        assertThat(mvc.delete().uri("/api/companies/" + companyId)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(delete("/api/applications/" + applicationId)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(delete("/api/companies/" + companyId)).hasStatus(HttpStatus.NO_CONTENT);
 
         // 10. Beides ist weg
-        assertThat(mvc.get().uri("/api/applications/" + applicationId)).hasStatus(HttpStatus.NOT_FOUND);
-        assertThat(mvc.get().uri("/api/companies/" + companyId)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(get("/api/applications/" + applicationId)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(get("/api/companies/" + companyId)).hasStatus(HttpStatus.NOT_FOUND);
     }
 
     @Test
@@ -122,13 +136,111 @@ class JobTrackerIntegrationTest {
 
     @Test
     void unknownSortProperty_returns400() {
-        assertThat(mvc.get().uri("/api/applications?sort=gibtsNicht"))
+        assertThat(get("/api/applications?sort=gibtsNicht"))
                 .hasStatus(HttpStatus.BAD_REQUEST)
                 .bodyJson().extractingPath("$.detail").isEqualTo("Unbekanntes Feld: 'gibtsNicht'");
     }
 
+    // ------------------------------------------------------------------ Anmeldung
+
     @Test
-    void openApiDocumentation_listsAllEndpoints() {
+    void register_returnsAccountWithoutPassword_andMeShowsIt() {
+        String email = uniqueEmail();
+        assertThat(mvc.post().uri("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(credentials(email.toUpperCase(), "geheim123")))
+                .hasStatus(HttpStatus.CREATED)
+                .bodyJson()
+                // E-Mail wird klein geschrieben gespeichert
+                .hasPathSatisfying("$.email", e -> assertThat(e).asString().isEqualTo(email))
+                .hasPathSatisfying("$.role", r -> assertThat(r).asString().isEqualTo("USER"))
+                // Das Passwort (auch nicht der Hash) darf NIE in einer Antwort auftauchen
+                .doesNotHavePath("$.password")
+                .doesNotHavePath("$.passwordHash");
+
+        assertThat(mvc.get().uri("/api/auth/me").header(HttpHeaders.AUTHORIZATION, login(email, "geheim123")))
+                .hasStatusOk()
+                .bodyJson().extractingPath("$.email").isEqualTo(email);
+    }
+
+    @Test
+    void register_sameEmailTwice_returns409() {
+        String email = uniqueEmail();
+        assertThat(register(email, "geheim123")).hasStatus(HttpStatus.CREATED);
+        assertThat(register(email.toUpperCase(), "anderes123")).hasStatus(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void register_invalidInput_returns400() {
+        assertThat(register("keine-email", "kurz"))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.errors").asArray().hasSize(2);
+    }
+
+    @Test
+    void register_passwordLongerThan72Bytes_returns400() {
+        // 40 Zeichen, aber 80 Byte: "ä" braucht in UTF-8 zwei Byte
+        assertThat(register(uniqueEmail(), "ä".repeat(40)))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.detail").asString().contains("72 Byte");
+    }
+
+    @Test
+    void login_wrongPasswordAndUnknownEmail_giveTheSameAnswer() {
+        String email = uniqueEmail();
+        register(email, "richtig123");
+
+        MvcTestResult wrongPassword = loginRequest(email, "falsch123");
+        MvcTestResult unknownEmail = loginRequest(uniqueEmail(), "falsch123");
+
+        for (MvcTestResult result : new MvcTestResult[] {wrongPassword, unknownEmail}) {
+            assertThat(result)
+                    .hasStatus(HttpStatus.UNAUTHORIZED)
+                    .hasHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+                    .bodyJson().extractingPath("$.detail").isEqualTo("E-Mail oder Passwort ist falsch.");
+        }
+    }
+
+    @Test
+    void login_returnsBearerToken() {
+        String email = uniqueEmail();
+        register(email, "geheim123");
+
+        assertThat(loginRequest(email, "geheim123"))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.tokenType", t -> assertThat(t).asString().isEqualTo("Bearer"))
+                .hasPathSatisfying("$.expiresIn", e -> assertThat(e).asNumber().isEqualTo(3600))
+                // Ein JWT besteht aus drei Base64-Teilen, getrennt durch Punkte
+                .hasPathSatisfying("$.accessToken", t -> assertThat(t).asString().matches("[\\w-]+\\.[\\w-]+\\.[\\w-]+"));
+    }
+
+    // ------------------------------------------------------------------ Zugriffsschutz
+
+    @Test
+    void withoutToken_returns401AsProblemDetail() {
+        assertThat(mvc.get().uri("/api/applications"))
+                .hasStatus(HttpStatus.UNAUTHORIZED)
+                .hasHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .bodyJson().extractingPath("$.title").isEqualTo("Nicht angemeldet");
+    }
+
+    @Test
+    void withForgedToken_returns401() {
+        // Das echte Token, aber die Signatur (letzter Teil) verändert: So sähe es aus,
+        // wenn jemand im Payload z. B. seine Rolle auf ADMIN ändert.
+        String forged = bearer.substring(0, bearer.length() - 4) + "AAAA";
+        assertThat(mvc.get().uri("/api/applications").header(HttpHeaders.AUTHORIZATION, forged))
+                .hasStatus(HttpStatus.UNAUTHORIZED);
+
+        assertThat(mvc.get().uri("/api/applications").header(HttpHeaders.AUTHORIZATION, "Bearer kein.echtes.token"))
+                .hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    // ------------------------------------------------------------------ Doku
+
+    @Test
+    void openApiDocumentation_isPublicAndListsAllEndpoints() {
         assertThat(mvc.get().uri("/v3/api-docs"))
                 .hasStatusOk()
                 .bodyJson()
@@ -137,16 +249,65 @@ class JobTrackerIntegrationTest {
                         "/api/applications",
                         "/api/applications/{id}",
                         "/api/applications/{id}/status",
+                        "/api/auth/login",
+                        "/api/auth/me",
+                        "/api/auth/register",
                         "/api/companies",
                         "/api/companies/{id}",
                         "/api/companies/{companyId}/applications"));
     }
 
     @Test
-    void swaggerUi_isReachable() {
+    void swaggerUi_isReachableWithoutToken() {
         // /swagger-ui.html leitet auf die eigentliche Seite weiter
         assertThat(mvc.get().uri("/swagger-ui.html")).hasStatus3xxRedirection();
         assertThat(mvc.get().uri("/swagger-ui/index.html")).hasStatusOk();
+    }
+
+    // ------------------------------------------------------------------ Hilfsmethoden
+
+    private static String uniqueEmail() {
+        return "user-" + UUID.randomUUID() + "@example.com";
+    }
+
+    private static String credentials(String email, String password) {
+        return """
+                {"email": "%s", "password": "%s"}
+                """.formatted(email, password);
+    }
+
+    private MvcTestResult register(String email, String password) {
+        return mvc.post().uri("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(credentials(email, password)).exchange();
+    }
+
+    private MvcTestResult loginRequest(String email, String password) {
+        return mvc.post().uri("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content(credentials(email, password)).exchange();
+    }
+
+    /** Meldet an und liefert den fertigen Header-Wert "Bearer eyJ...". */
+    private String login(String email, String password) {
+        MvcTestResult result = loginRequest(email, password);
+        assertThat(result).hasStatusOk();
+        try {
+            return "Bearer " + JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private String registerAndLogin(String email) {
+        assertThat(register(email, "geheim123")).hasStatus(HttpStatus.CREATED);
+        return login(email, "geheim123");
+    }
+
+    private MvcTestResult get(String uri) {
+        return mvc.get().uri(uri).header(HttpHeaders.AUTHORIZATION, bearer).exchange();
+    }
+
+    private MvcTestResult delete(String uri) {
+        return mvc.delete().uri(uri).header(HttpHeaders.AUTHORIZATION, bearer).exchange();
     }
 
     private MvcTestResult send(String method, String uri, String json) {
@@ -156,7 +317,8 @@ class JobTrackerIntegrationTest {
             case "PATCH" -> mvc.patch();
             default -> throw new IllegalArgumentException(method);
         };
-        return request.uri(uri).contentType(MediaType.APPLICATION_JSON).content(json).exchange();
+        return request.uri(uri).header(HttpHeaders.AUTHORIZATION, bearer)
+                .contentType(MediaType.APPLICATION_JSON).content(json).exchange();
     }
 
     private MvcTestResult changeStatus(long applicationId, String status) {

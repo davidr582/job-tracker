@@ -11,6 +11,7 @@ import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
 import io.github.davidr582.jobtracker.application.dto.ApplicationResponse.CompanySummary;
 import io.github.davidr582.jobtracker.application.dto.CreateApplicationRequest;
 import io.github.davidr582.jobtracker.common.ResourceNotFoundException;
+import io.github.davidr582.jobtracker.security.WebMvcSecurityTestConfig;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -18,12 +19,14 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
@@ -36,6 +39,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
  * ohne dass ein echter Server läuft.
  */
 @WebMvcTest({JobApplicationController.class, CompanyApplicationsController.class})
+@Import(WebMvcSecurityTestConfig.class)
+@ActiveProfiles("test")
 class JobApplicationControllerTest {
 
     @Autowired

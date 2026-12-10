@@ -7,17 +7,22 @@ import static org.mockito.Mockito.when;
 
 import io.github.davidr582.jobtracker.common.ConflictException;
 import io.github.davidr582.jobtracker.company.dto.CompanyResponse;
+import io.github.davidr582.jobtracker.security.WebMvcSecurityTestConfig;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 @WebMvcTest(CompanyController.class)
+@Import(WebMvcSecurityTestConfig.class)
+@ActiveProfiles("test")
 class CompanyControllerTest {
 
     @Autowired
