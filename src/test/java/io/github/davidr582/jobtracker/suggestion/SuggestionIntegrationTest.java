@@ -180,6 +180,43 @@ class SuggestionIntegrationTest {
         assertThat(CompanyNameMatcher.score(null, "X")).isZero();
     }
 
+    @Test
+    void pending_suggestsNewApplication_forASecondPositionAtTheSameCompany() {
+        // Echter Fall: Absage zu einer Stelle, später Eingangsbestätigung zu einer anderen
+        ApplicationResponse saab = application(me, "Saab Germany", "Software Test Engineer",
+                ApplicationStatus.REJECTED);
+        submit(me, "m1", "Saab", "DevSecOps Engineer (m/w/d)", ApplicationStatus.APPLIED);
+        submit(me, "m2", "Saab", "Software Test Engineer (m/w/d)", ApplicationStatus.REJECTED);
+
+        List<PendingSuggestion> pending = suggestions.pending(me.id());
+
+        PendingSuggestion secondPosition = pending.getFirst();
+        assertThat(secondPosition.defaultTarget()).isNull();   // "Neue Bewerbung anlegen"
+        // Die Saab-Bewerbung bleibt trotzdem als Auswahl oben in der Liste
+        assertThat(secondPosition.matches()).extracting(SuggestionService.Candidate::applicationId)
+                .containsExactly(saab.id());
+
+        PendingSuggestion samePosition = pending.get(1);   // "(m/w/d)" zählt nicht
+        assertThat(samePosition.defaultTarget()).isEqualTo(saab.id());
+    }
+
+    @Test
+    void defaultTarget_keepsTheMatch_whenOnlyThePositionWordingDiffers() {
+        MailSuggestion rejection = new MailSuggestion(me.id(),
+                request("m1", "Saab", "Testingenieur", ApplicationStatus.REJECTED, null));
+        SuggestionService.Candidate applied = new SuggestionService.Candidate(7L, "Software Test Engineer", "Saab",
+                ApplicationStatus.APPLIED, true);
+        // Eine Absage passt zur offenen Bewerbung, auch wenn die Mail die Stelle anders nennt
+        assertThat(SuggestionService.defaultTarget(rejection, List.of(applied))).isEqualTo(7L);
+        assertThat(SuggestionService.defaultTarget(rejection, List.of())).isNull();
+
+        assertThat(SuggestionService.normalizePosition("  DevSecOps  Engineer (m/w/d) ")).isEqualTo("devsecops engineer");
+        assertThat(SuggestionService.normalizePosition("(m/w/d)")).isNull();
+        assertThat(SuggestionService.positionScore("Java Developer (w/m/d)", "java developer")).isEqualTo(5);
+        assertThat(SuggestionService.positionScore("Junior Java Developer", "Java Developer")).isEqualTo(3);
+        assertThat(SuggestionService.positionScore(null, "Java Developer")).isZero();
+    }
+
     // ------------------------------------------------------------------ Übernehmen / Verwerfen
 
     @Test

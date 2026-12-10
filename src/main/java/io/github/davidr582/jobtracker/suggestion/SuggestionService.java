@@ -155,8 +155,27 @@ public class SuggestionService {
                         String.CASE_INSENSITIVE_ORDER).thenComparing(ApplicationResponse::position))
                 .map(app -> candidate(suggestion, app))
                 .toList();
-        Long defaultTarget = matches.isEmpty() ? null : matches.getFirst().applicationId();
-        return new PendingSuggestion(suggestion, matches, others, defaultTarget);
+        return new PendingSuggestion(suggestion, matches, others, defaultTarget(suggestion, matches));
+    }
+
+    /**
+     * Welche Bewerbung soll vorausgewählt sein? Meist die beste Übereinstimmung. Ausnahme:
+     * Die Firma passt, die Stelle aber deutlich nicht, und der Vorschlag passt auch sonst
+     * nicht zu ihr. Typischer Fall: eine zweite Bewerbung bei derselben Firma. Dann ist
+     * "Neue Bewerbung anlegen" die bessere Vorauswahl, sonst landen zwei Bewerbungen in einer.
+     */
+    static Long defaultTarget(MailSuggestion suggestion, List<Candidate> matches) {
+        if (matches.isEmpty()) {
+            return null;
+        }
+        Candidate best = matches.getFirst();
+        boolean otherPosition = positionScore(suggestion.getPosition(), best.position()) == 0
+                && normalizePosition(suggestion.getPosition()) != null
+                && normalizePosition(best.position()) != null;
+        // Eine Eingangsbestätigung zu einer anderen Stelle ist fast immer eine neue Bewerbung;
+        // ein Statuswechsel, der gar nicht möglich wäre, spricht ebenfalls dagegen.
+        boolean looksNew = suggestion.getStatus() == ApplicationStatus.APPLIED || !best.statusApplies();
+        return otherPosition && looksNew ? null : best.applicationId();
     }
 
     /**
@@ -170,19 +189,40 @@ public class SuggestionService {
             return 0;
         }
         int score = company * 10;
-        if (suggestion.getPosition() != null) {
-            String wanted = suggestion.getPosition().toLowerCase(Locale.ROOT);
-            String actual = app.position().toLowerCase(Locale.ROOT);
-            if (wanted.equals(actual)) {
-                score += 5;
-            } else if (wanted.contains(actual) || actual.contains(wanted)) {
-                score += 3;
-            }
-        }
+        score += positionScore(suggestion.getPosition(), app.position());
         if (statusApplies(app.status(), suggestion.getStatus())) {
             score += 2;
         }
         return score;
+    }
+
+    /** 5 = gleiche Stelle, 3 = eine enthält die andere, 0 = andere oder unbekannte Stelle. */
+    static int positionScore(String wanted, String actual) {
+        String a = normalizePosition(wanted);
+        String b = normalizePosition(actual);
+        if (a == null || b == null) {
+            return 0;
+        }
+        if (a.equals(b)) {
+            return 5;
+        }
+        return a.contains(b) || b.contains(a) ? 3 : 0;
+    }
+
+    /**
+     * Kleinbuchstaben, ohne Klammerzusätze wie "(m/w/d)" oder "(Junior)" und ohne doppelte
+     * Leerzeichen. So gilt "DevSecOps Engineer (m/w/d)" als dieselbe Stelle wie
+     * "DevSecOps Engineer". {@code null}, wenn nichts übrig bleibt.
+     */
+    static String normalizePosition(String position) {
+        if (position == null) {
+            return null;
+        }
+        String result = position.toLowerCase(Locale.ROOT)
+                .replaceAll("\\([^)]*\\)", " ")
+                .replaceAll("\\s+", " ")
+                .strip();
+        return result.isEmpty() ? null : result;
     }
 
     private static Candidate candidate(MailSuggestion suggestion, ApplicationResponse app) {
