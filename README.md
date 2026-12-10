@@ -2,14 +2,17 @@
 
 [![CI](https://github.com/davidr582/job-tracker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/davidr582/job-tracker/actions/workflows/ci.yml)
 
-Eine REST-API (später mit Web-Oberfläche) zum Verwalten der eigenen Bewerbungen,
+Eine Web-Anwendung mit REST-API zum Verwalten der eigenen Bewerbungen,
 gebaut mit Java und Spring Boot.
 
-> 🚧 Projekt im Aufbau – aktuell: **Etappe 6 (Docker & Deployment)**
+> 🚧 Projekt im Aufbau – aktuell: **Etappe 7 (Weboberfläche)**
 
-**Live-Demo:** <https://jobtracker-david.duckdns.org/swagger-ui.html>
-(eigenes Konto über `POST /api/auth/register` anlegen; läuft auf einem kostenlosen
-Mini-Server, die erste Anfrage nach einem Update kann einige Sekunden dauern)
+**Live-Demo:** <https://jobtracker-david.duckdns.org>: auf der Login-Seite
+**"Demo ausprobieren"** klicken (gemeinsames Demo-Konto mit Beispieldaten, wird jede
+Nacht zurückgesetzt) oder ein eigenes Konto registrieren.
+Die API dazu: <https://jobtracker-david.duckdns.org/swagger-ui.html>.
+(Läuft auf einem kostenlosen Mini-Server, die erste Anfrage nach einem Update kann
+einige Sekunden dauern.)
 
 ## Lokal starten
 
@@ -20,9 +23,11 @@ docker compose up -d          # PostgreSQL (Port 5432) und Adminer (Port 8081) s
 ./mvnw spring-boot:run        # App im Profil "dev" starten (Windows: mvnw.cmd spring-boot:run)
 ```
 
-Beim ersten Start legt Flyway das Schema an und lädt Demo-Daten.
+Beim ersten Start legt Flyway das Schema an und lädt Demo-Daten. Die Weboberfläche
+läuft dann unter <http://localhost:8080> (Knopf "Demo ausprobieren" oder eines der
+Konten unten).
 
-Fast alle Endpunkte brauchen ein Token. Demo-Konten (nur im Profil `dev`):
+Die API-Endpunkte brauchen fast alle ein Token. Demo-Konten (nur im Profil `dev`):
 
 | E-Mail | Passwort | Rolle |
 |---|---|---|
@@ -35,6 +40,7 @@ Token kopieren, oben rechts auf *Authorize* klicken.
 
 | Was | Wo |
 |---|---|
+| Weboberfläche | http://localhost:8080 |
 | API | http://localhost:8080/api/applications, http://localhost:8080/api/companies |
 | API-Dokumentation (Swagger UI) | http://localhost:8080/swagger-ui.html |
 | Datenbank-Oberfläche (Adminer) | http://localhost:8081 (System: PostgreSQL, Server: `postgres`, Benutzer/Passwort/DB: `jobtracker`) |
@@ -48,6 +54,7 @@ Außerhalb der Profile `dev` und `test` startet die App nur mit diesen Umgebungs
 |---|---|
 | `JOBTRACKER_JWT_SECRET` | Schlüssel zum Signieren der Tokens, Base64, mindestens 32 Byte (z. B. `openssl rand -base64 32`) |
 | `JOBTRACKER_CORS_ALLOWED_ORIGINS` | optional: Adresse(n) des Frontends, kommagetrennt |
+| `JOBTRACKER_DEMO_ENABLED` | optional: Demo-Konto ein/aus (im Profil `prod` standardmäßig `true`) |
 
 ## Mit Docker betreiben
 
@@ -84,6 +91,26 @@ automatisch in Docker startet. Der Abdeckungsbericht liegt danach unter
 | Web | `@WebMvcTest`, MockMvcTester, spring-security-test | Statuscodes, JSON, Validierung, Fehlerformat |
 | Datenbank | `@DataJpaTest`, Testcontainers | Filter-Abfragen, Constraints, N+1-Schutz (gezählte SQL-Statements), Statistik-Abfragen, Optimistic Locking |
 | Integration | `@SpringBootTest` | kompletter Ablauf mit echten JWTs, 401/403, CORS, zwei Nutzer ohne gegenseitigen Zugriff |
+| Weboberfläche | `@SpringBootTest`, MockMvcTester | Login per Formular, CSRF, Content-Security-Policy, htmx-Fragmente, Formulare mit Fehlern, HTML-Maskierung, Demo-Konto |
+
+## Weboberfläche
+
+| Seite | Was |
+|---|---|
+| `/board` | Kanban-Board: eine Spalte pro Status, Karten per Auswahlliste verschieben |
+| `/applications/{id}` | Bewerbung mit Verlauf und Interviews; anlegen und bearbeiten unter `/applications/new` bzw. `.../edit` |
+| `/companies` | Firmen mit ihren Bewerbungen und Ansprechpartnern |
+| `/stats` | Kennzahlen und Diagramme (pro Woche, pro Status, Erfolg nach Quelle) |
+
+Die Seiten rendert der Server mit **Thymeleaf**. **htmx** tauscht an einzelnen Stellen
+(Statuswechsel auf dem Board, Interviews) nur einen Ausschnitt der Seite aus, ohne
+selbst geschriebenes Frontend-JavaScript. Alles funktioniert auch ohne JavaScript, dann
+eben mit Neuladen der Seite. Styling mit **Pico CSS**, Diagramme mit **Chart.js**;
+alle Bibliotheken kommen als WebJars aus dem eigenen Server, nicht von einem CDN.
+
+Sicherheit: Login per Formular mit Session-Cookie und CSRF-Schutz (die API bleibt
+zustandslos mit JWT), eine strenge Content-Security-Policy ohne Inline-Skripte, und
+dieselben Services wie die API, also auch hier nur die eigenen Daten.
 
 ## API im Überblick
 
@@ -118,7 +145,8 @@ Erlaubte Statusübergänge: siehe [`ApplicationStatus.java`](src/main/java/io/gi
 ## Tech-Stack
 
 - Java 25 und Spring Boot 4
-- Spring Security (JWT, BCrypt)
+- Spring Security (JWT für die API, Formular-Login mit Session für die Weboberfläche, BCrypt)
+- Thymeleaf, htmx, Pico CSS, Chart.js
 - PostgreSQL und Flyway
 - JUnit 5, Mockito, Testcontainers
 - Docker (Multi-Stage), Caddy, GitHub Actions, GitHub Container Registry
@@ -133,6 +161,6 @@ Erlaubte Statusübergänge: siehe [`ApplicationStatus.java`](src/main/java/io/gi
 - [x] Etappe 4: Benutzer & Sicherheit
 - [x] Etappe 5: Domäne erweitern & Statistik
 - [x] Etappe 6: Docker & Deployment
-- [ ] Etappe 7: Frontend
+- [x] Etappe 7: Frontend
 - [ ] Etappe 8: Wow-Features
 - [ ] Etappe 9: Feinschliff & Präsentation
