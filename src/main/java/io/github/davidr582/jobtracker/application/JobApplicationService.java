@@ -65,7 +65,7 @@ public class JobApplicationService {
     }
 
     public ApplicationResponse findById(Long ownerId, Long id) {
-        return JobApplicationMapper.toResponse(getOrThrow(ownerId, id));
+        return JobApplicationMapper.toResponse(getEntity(ownerId, id));
     }
 
     @Transactional
@@ -79,7 +79,7 @@ public class JobApplicationService {
 
     @Transactional
     public ApplicationResponse update(Long ownerId, Long id, UpdateApplicationRequest request) {
-        JobApplication entity = getOrThrow(ownerId, id);
+        JobApplication entity = getEntity(ownerId, id);
         entity.verifyVersion(request.version());
         Company company = companyService.getEntity(ownerId, request.companyId());
         JobApplicationMapper.updateEntity(entity, request, company);
@@ -90,7 +90,7 @@ public class JobApplicationService {
 
     @Transactional
     public ApplicationResponse changeStatus(Long ownerId, Long id, ApplicationStatus target, Long expectedVersion) {
-        JobApplication entity = getOrThrow(ownerId, id);
+        JobApplication entity = getEntity(ownerId, id);
         entity.verifyVersion(expectedVersion);
         entity.changeStatus(target, clock);
         return JobApplicationMapper.toResponse(repository.saveAndFlush(entity));
@@ -101,7 +101,7 @@ public class JobApplicationService {
      * der Transaktion, mit einer einzigen Abfrage nachgeladen.
      */
     public List<StatusChangeResponse> history(Long ownerId, Long id) {
-        return getOrThrow(ownerId, id).getStatusChanges().stream()
+        return getEntity(ownerId, id).getStatusChanges().stream()
                 .map(StatusChangeResponse::from)
                 .toList();
     }
@@ -114,10 +114,14 @@ public class JobApplicationService {
 
     @Transactional
     public void delete(Long ownerId, Long id) {
-        repository.delete(getOrThrow(ownerId, id));
+        repository.delete(getEntity(ownerId, id));
     }
 
-    private JobApplication getOrThrow(Long ownerId, Long id) {
+    /**
+     * Für andere Services (z. B. Interviews), die eine Bewerbung als Entity brauchen.
+     * Wirft 404, wenn es sie nicht gibt ODER sie einem anderen Nutzer gehört.
+     */
+    public JobApplication getEntity(Long ownerId, Long id) {
         return repository.findByIdAndOwnerId(id, ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException(RESOURCE_NAME, id));
     }

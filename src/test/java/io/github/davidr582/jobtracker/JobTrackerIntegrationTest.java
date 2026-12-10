@@ -239,6 +239,64 @@ class JobTrackerIntegrationTest {
         assertThat(get("/api/tags")).hasStatusOk().bodyJson().extractingPath("$").asArray().isEmpty();
     }
 
+    // ------------------------------------------------------------------ Interviews
+
+    @Test
+    void interviews_fullLifecycle_andDeletedWithTheirApplication() throws Exception {
+        long companyId = idOf(send("POST", "/api/companies", """
+                {"name": "Interview GmbH"}
+                """), HttpStatus.CREATED);
+        long applicationId = idOf(send("POST", "/api/applications", """
+                {"position": "Dev", "companyId": %d, "status": "INTERVIEW"}
+                """.formatted(companyId)), HttpStatus.CREATED);
+        String base = "/api/applications/" + applicationId + "/interviews";
+
+        MvcTestResult created = send("POST", base, """
+                {"scheduledAt": "2026-12-15T10:00:00+01:00", "type": "VIDEO", "location": "Teams"}
+                """);
+        long interviewId = idOf(created, HttpStatus.CREATED);
+        assertThat(created)
+                .hasHeader("Location", "http://localhost" + base + "/" + interviewId)
+                .bodyJson().extractingPath("$.scheduledAt").isEqualTo("2026-12-15T09:00:00Z");
+
+        // Ein früherer Termin erscheint in der Liste zuerst
+        idOf(send("POST", base, """
+                {"scheduledAt": "2026-12-12T14:00:00Z", "type": "PHONE"}
+                """), HttpStatus.CREATED);
+        assertThat(get(base)).hasStatusOk().bodyJson()
+                .extractingPath("$[*].type").asArray().containsExactly("PHONE", "VIDEO");
+
+        assertThat(send("PUT", base + "/" + interviewId, """
+                {"scheduledAt": "2026-12-16T10:00:00Z", "type": "ON_SITE", "location": "Leipzig", "version": 0}
+                """)).hasStatusOk().bodyJson().extractingPath("$.version").isEqualTo(1);
+
+        // Ungültig: Typ fehlt, Zeit ohne Zeitzone
+        assertThat(send("POST", base, """
+                {"scheduledAt": "2026-12-15T10:00:00Z"}
+                """)).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(send("POST", base, """
+                {"scheduledAt": "2026-12-15T10:00:00", "type": "PHONE"}
+                """)).hasStatus(HttpStatus.BAD_REQUEST);
+
+        // Fremder Nutzer: weder lesen noch anlegen
+        String owner = bearer;
+        bearer = registerAndLogin(uniqueEmail());
+        assertThat(get(base)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(get(base + "/" + interviewId)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(send("POST", base, """
+                {"scheduledAt": "2026-12-15T10:00:00Z", "type": "PHONE"}
+                """)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(delete(base + "/" + interviewId)).hasStatus(HttpStatus.NOT_FOUND);
+        bearer = owner;
+
+        // Einzeln löschen ...
+        assertThat(delete(base + "/" + interviewId)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(get(base + "/" + interviewId)).hasStatus(HttpStatus.NOT_FOUND);
+        // ... oder mit der Bewerbung (ON DELETE CASCADE räumt das übrige Interview mit weg)
+        assertThat(delete("/api/applications/" + applicationId)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(get(base)).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
     // ------------------------------------------------------------------ Anmeldung
 
     @Test
@@ -487,6 +545,8 @@ class JobTrackerIntegrationTest {
                         "/api/applications",
                         "/api/applications/{id}",
                         "/api/admin/users",
+                        "/api/applications/{applicationId}/interviews",
+                        "/api/applications/{applicationId}/interviews/{id}",
                         "/api/applications/{id}/history",
                         "/api/applications/{id}/status",
                         "/api/auth/login",
