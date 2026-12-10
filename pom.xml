@@ -137,6 +137,11 @@
 						<goals>
 							<goal>build-info</goal>
 						</goals>
+						<configuration>
+							<!-- Maven setzt für reproduzierbare Builds eine feste Zeit (1980).
+							     Die wäre irreführend, darum lieber weglassen. -->
+							<time>off</time>
+						</configuration>
 					</execution>
 				</executions>
 			</plugin>
