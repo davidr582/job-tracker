@@ -187,8 +187,10 @@ Die Werte werden direkt auf dem Server erzeugt und verlassen ihn nie.
 # privater Deploy-Schlüssel als Secret
 Get-Content $HOME\.ssh\jobtracker_deploy -Raw | gh secret set DEPLOY_SSH_KEY
 
-# "Fingerabdruck" des Servers, damit sich die CI nur mit DIESEM Server verbindet
-ssh-keyscan -t ed25519 jobtracker-david.duckdns.org | gh secret set DEPLOY_KNOWN_HOSTS
+# "Fingerabdruck" des Servers, damit sich die CI nur mit DIESEM Server verbindet.
+# Aus deiner eigenen known_hosts (beim ersten "ssh ubuntu@..." mit "yes" bestätigt).
+# Hinweis: Das ssh-keyscan von Windows lieferte hier nichts; das aus Git Bash geht auch.
+ssh-keygen -F jobtracker-david.duckdns.org -f $HOME\.ssh\known_hosts | Select-String -NotMatch '^#' | ForEach-Object { $_.Line } | gh secret set DEPLOY_KNOWN_HOSTS
 
 # Adresse des Servers (keine geheime Information, darum eine Variable)
 gh variable set DEPLOY_HOST --body jobtracker-david.duckdns.org
@@ -227,6 +229,7 @@ Wiederherstellen: siehe [`betrieb.md`](betrieb.md#backups).
 | Symptom | Ursache / Lösung |
 |---|---|
 | Oracle: *Incorrectly formatted request* beim Erstellen | Sonderzeichen (Umlaute, Pfeile) oder ein BOM im cloud-init-Skript. Kopie neu erzeugen wie in Schritt 3 |
+| `cloud-init status` zeigt `error`, im Log `connection timed out` zu `archive.ubuntu.com` | Der Server hatte beim ersten Start keine öffentliche IP (nachträglich zugewiesen) und kam nicht ins Internet. Fehlende Pakete nachinstallieren: `sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2 fail2ban && sudo systemctl enable --now docker`, danach `sudo reboot`. Alles andere (Benutzer, Firewall, SSH-Härtung) hat cloud-init trotzdem erledigt. |
 | Browser: Verbindung abgelehnt | Schritt 5 (Security List) oder `sudo iptables -L INPUT` (Regeln für 80/443?) |
 | Zertifikatsfehler | DNS zeigt noch nicht auf den Server (Schritt 6); `docker compose -f compose.prod.yaml logs caddy` |
 | CI-Job `deploy`: *Host key verification failed* | `DEPLOY_KNOWN_HOSTS` neu setzen (Schritt 9), z. B. nach Neuaufbau des Servers |

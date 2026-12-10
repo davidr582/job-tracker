@@ -7,6 +7,10 @@ gebaut mit Java und Spring Boot.
 
 > 🚧 Projekt im Aufbau – aktuell: **Etappe 6 (Docker & Deployment)**
 
+**Live-Demo:** <https://jobtracker-david.duckdns.org/swagger-ui.html>
+(eigenes Konto über `POST /api/auth/register` anlegen; läuft auf einem kostenlosen
+Mini-Server, die erste Anfrage nach einem Update kann einige Sekunden dauern)
+
 ## Lokal starten
 
 Voraussetzungen: JDK 25 und Docker.
@@ -128,7 +132,7 @@ Erlaubte Statusübergänge: siehe [`ApplicationStatus.java`](src/main/java/io/gi
 - [x] Etappe 3: Tests, CI & API-Doku
 - [x] Etappe 4: Benutzer & Sicherheit
 - [x] Etappe 5: Domäne erweitern & Statistik
-- [ ] Etappe 6: Docker & Deployment
+- [x] Etappe 6: Docker & Deployment
 - [ ] Etappe 7: Frontend
 - [ ] Etappe 8: Wow-Features
 - [ ] Etappe 9: Feinschliff & Präsentation
