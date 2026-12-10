@@ -122,6 +122,64 @@
 					<argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
 				</configuration>
 			</plugin>
+			<!--
+				JaCoCo misst die Testabdeckung.
+				  prepare-agent: trägt den JaCoCo-Agenten in ${argLine} ein (siehe Surefire oben)
+				  report:        erzeugt target/site/jacoco/index.html
+				  check:         lässt "mvn verify" fehlschlagen, wenn die Abdeckung zu niedrig ist
+			-->
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>0.8.16</version>
+				<configuration>
+					<excludes>
+						<!-- Nur Startcode und Konfiguration, keine Geschäftslogik -->
+						<exclude>io/github/davidr582/jobtracker/JobTrackerApplication.class</exclude>
+						<exclude>io/github/davidr582/jobtracker/common/ClockConfig.class</exclude>
+					</excludes>
+				</configuration>
+				<executions>
+					<execution>
+						<id>prepare-agent</id>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>report</id>
+						<phase>verify</phase>
+						<goals>
+							<goal>report</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>check</id>
+						<goals>
+							<goal>check</goal>
+						</goals>
+						<configuration>
+							<rules>
+								<rule>
+									<element>BUNDLE</element>
+									<limits>
+										<limit>
+											<counter>LINE</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>0.80</minimum>
+										</limit>
+										<limit>
+											<counter>BRANCH</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>0.70</minimum>
+										</limit>
+									</limits>
+								</rule>
+							</rules>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 		</plugins>
 	</build>
 

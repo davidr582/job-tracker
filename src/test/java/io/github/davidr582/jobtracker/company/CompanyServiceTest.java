@@ -52,6 +52,20 @@ class CompanyServiceTest {
     }
 
     @Test
+    void update_ownNameWithNewDetails_savesChanges() {
+        Company company = new Company("ACME GmbH", "https://alt.example", "Berlin");
+        when(repository.findById(1L)).thenReturn(Optional.of(company));
+        when(repository.existsByNameIgnoreCaseAndIdNot("ACME GmbH", 1L)).thenReturn(false);
+        when(repository.saveAndFlush(company)).thenReturn(company);
+
+        var response = service.update(1L, new CompanyRequest(" ACME GmbH ", null, "Hamburg"));
+
+        assertThat(response.name()).isEqualTo("ACME GmbH");
+        assertThat(response.website()).isNull();
+        assertThat(response.location()).isEqualTo("Hamburg");
+    }
+
+    @Test
     void update_nameOfAnotherCompany_throwsConflict() {
         when(repository.findById(1L)).thenReturn(Optional.of(new Company("Alt", null, null)));
         when(repository.existsByNameIgnoreCaseAndIdNot("Andere AG", 1L)).thenReturn(true);

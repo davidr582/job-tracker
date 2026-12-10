@@ -184,6 +184,22 @@ class JobApplicationControllerTest {
         verify(service).delete(3L);
     }
 
+    /**
+     * Sicherheit: Bei unerwarteten Fehlern darf die Antwort keine Interna verraten
+     * (Exception-Text, Klassennamen, SQL ...). Ein Angreifer könnte daraus lernen.
+     */
+    @Test
+    void unexpectedError_returns500WithoutLeakingDetails() {
+        when(service.findById(1L)).thenThrow(new IllegalStateException("geheimes Detail: SELECT * FROM job_application"));
+
+        assertThat(mvc.get().uri("/api/applications/1"))
+                .hasStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .bodyText()
+                .contains("Ein unerwarteter Fehler ist aufgetreten.")
+                .doesNotContain("geheim", "SELECT", "IllegalStateException");
+    }
+
     @Test
     void findByCompany_unknownCompany_returns404() {
         when(service.findByCompany(eq(99L), any())).thenThrow(new ResourceNotFoundException("Firma", 99L));

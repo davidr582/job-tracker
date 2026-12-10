@@ -93,6 +93,40 @@ class JobTrackerIntegrationTest {
         assertThat(mvc.get().uri("/api/companies/" + companyId)).hasStatus(HttpStatus.NOT_FOUND);
     }
 
+    @Test
+    void updateCompanyAndApplicationWithPut() throws Exception {
+        long companyId = idOf(send("POST", "/api/companies", """
+                {"name": "Vorher GmbH", "website": "https://vorher.example"}
+                """), HttpStatus.CREATED);
+        long applicationId = idOf(send("POST", "/api/applications", """
+                {"position": "Dev", "companyId": %d, "notes": "Notiz"}
+                """.formatted(companyId)), HttpStatus.CREATED);
+
+        assertThat(send("PUT", "/api/companies/" + companyId, """
+                {"name": "Nachher GmbH", "location": "Köln"}
+                """))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.name", n -> assertThat(n).asString().isEqualTo("Nachher GmbH"))
+                .hasPathSatisfying("$.website", w -> assertThat(w).isNull());
+
+        assertThat(send("PUT", "/api/applications/" + applicationId, """
+                {"position": "Senior Dev", "companyId": %d}
+                """.formatted(companyId)))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.position", p -> assertThat(p).asString().isEqualTo("Senior Dev"))
+                .hasPathSatisfying("$.company.name", n -> assertThat(n).asString().isEqualTo("Nachher GmbH"))
+                .hasPathSatisfying("$.notes", n -> assertThat(n).isNull());
+    }
+
+    @Test
+    void unknownSortProperty_returns400() {
+        assertThat(mvc.get().uri("/api/applications?sort=gibtsNicht"))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.detail").isEqualTo("Unbekanntes Feld: 'gibtsNicht'");
+    }
+
     private MvcTestResult send(String method, String uri, String json) {
         var request = switch (method) {
             case "POST" -> mvc.post();

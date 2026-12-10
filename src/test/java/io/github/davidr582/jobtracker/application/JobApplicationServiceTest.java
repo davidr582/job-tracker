@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
 import io.github.davidr582.jobtracker.application.dto.CreateApplicationRequest;
+import io.github.davidr582.jobtracker.application.dto.UpdateApplicationRequest;
 import io.github.davidr582.jobtracker.common.ResourceNotFoundException;
 import io.github.davidr582.jobtracker.company.Company;
 import io.github.davidr582.jobtracker.company.CompanyService;
@@ -94,6 +95,26 @@ class JobApplicationServiceTest {
 
         assertThatThrownBy(() -> service.create(request)).isInstanceOf(ResourceNotFoundException.class);
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    void update_replacesFieldsAndCompanyButNotStatus() {
+        var application = new JobApplication("Alt", company, ApplicationStatus.INTERVIEW, "https://alt.example",
+                TODAY.minusDays(9), "alte Notiz");
+        var newCompany = new Company("Neu AG", null, null);
+        when(repository.findById(7L)).thenReturn(Optional.of(application));
+        when(companyService.getEntity(2L)).thenReturn(newCompany);
+        when(repository.saveAndFlush(application)).thenReturn(application);
+
+        ApplicationResponse response = service.update(7L,
+                new UpdateApplicationRequest("  Neu  ", 2L, null, TODAY.minusDays(1), null));
+
+        assertThat(response.position()).isEqualTo("Neu");
+        assertThat(response.company().name()).isEqualTo("Neu AG");
+        assertThat(response.jobUrl()).isNull();   // PUT ersetzt komplett: fehlende Felder werden leer
+        assertThat(response.notes()).isNull();
+        assertThat(response.appliedOn()).isEqualTo(TODAY.minusDays(1));
+        assertThat(response.status()).isEqualTo(ApplicationStatus.INTERVIEW);   // Status nur per PATCH
     }
 
     @Test
