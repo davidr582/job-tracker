@@ -28,6 +28,14 @@ public class JobApplication extends AuditableEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /**
+     * Besitzer, immer derselbe wie der der Firma (siehe Konstruktor und setCompany).
+     * Steht trotzdem als eigene Spalte hier, damit "meine Bewerbungen" ohne Join
+     * auf die Firma gefiltert werden können.
+     */
+    @Column(name = "owner_id", nullable = false, updatable = false)
+    private Long ownerId;
+
     @Column(nullable = false)
     private String position;
 
@@ -60,6 +68,9 @@ public class JobApplication extends AuditableEntity {
 
     public JobApplication(String position, Company company, ApplicationStatus status,
                           String jobUrl, LocalDate appliedOn, String notes) {
+        // Die Bewerbung gehört automatisch dem Besitzer ihrer Firma. So KANN es gar
+        // keine Bewerbung geben, die Anna gehört, aber auf Bens Firma zeigt.
+        this.ownerId = company.getOwnerId();
         this.position = position;
         this.company = company;
         this.status = status;
@@ -95,6 +106,10 @@ public class JobApplication extends AuditableEntity {
         return id;
     }
 
+    public Long getOwnerId() {
+        return ownerId;
+    }
+
     public String getPosition() {
         return position;
     }
@@ -107,7 +122,15 @@ public class JobApplication extends AuditableEntity {
         return company;
     }
 
+    /**
+     * Ordnet die Bewerbung einer anderen Firma zu, aber nur einer des gleichen
+     * Besitzers. Der Service lädt die Firma ohnehin schon nutzerbezogen. Diese
+     * Prüfung ist das Sicherheitsnetz, falls das einmal jemand vergisst.
+     */
     public void setCompany(Company company) {
+        if (!ownerId.equals(company.getOwnerId())) {
+            throw new IllegalArgumentException("Firma gehört einem anderen Nutzer");
+        }
         this.company = company;
     }
 

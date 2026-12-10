@@ -8,6 +8,15 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Jede Methode bekommt die ID des angemeldeten Nutzers ({@code ownerId}) und arbeitet
+ * nur mit dessen Firmen.
+ *
+ * <p><b>Warum 404 und nicht 403 bei fremden Firmen?</b> 403 ("verboten") würde
+ * verraten, dass es die Firma mit dieser ID gibt. Ein Angreifer könnte so alle IDs
+ * durchprobieren und zählen, wie viele Firmen existieren. Mit 404 sieht eine fremde
+ * Firma genauso aus wie eine, die es nie gab.
+ */
 @Service
 @Transactional(readOnly = true)
 public class CompanyService {
@@ -20,31 +29,31 @@ public class CompanyService {
         this.repository = repository;
     }
 
-    public List<CompanyResponse> findAll() {
-        return repository.findAllByOrderByNameAsc().stream()
+    public List<CompanyResponse> findAll(Long ownerId) {
+        return repository.findAllByOwnerIdOrderByNameAsc(ownerId).stream()
                 .map(CompanyResponse::from)
                 .toList();
     }
 
-    public CompanyResponse findById(Long id) {
-        return CompanyResponse.from(getEntity(id));
+    public CompanyResponse findById(Long ownerId, Long id) {
+        return CompanyResponse.from(getEntity(ownerId, id));
     }
 
     @Transactional
-    public CompanyResponse create(CompanyRequest request) {
+    public CompanyResponse create(Long ownerId, CompanyRequest request) {
         String name = request.name().strip();
-        if (repository.existsByNameIgnoreCase(name)) {
+        if (repository.existsByOwnerIdAndNameIgnoreCase(ownerId, name)) {
             throw new ConflictException("Eine Firma mit dem Namen '%s' existiert bereits".formatted(name));
         }
-        Company saved = repository.save(new Company(name, request.website(), request.location()));
+        Company saved = repository.save(new Company(ownerId, name, request.website(), request.location()));
         return CompanyResponse.from(saved);
     }
 
     @Transactional
-    public CompanyResponse update(Long id, CompanyRequest request) {
-        Company company = getEntity(id);
+    public CompanyResponse update(Long ownerId, Long id, CompanyRequest request) {
+        Company company = getEntity(ownerId, id);
         String name = request.name().strip();
-        if (repository.existsByNameIgnoreCaseAndIdNot(name, id)) {
+        if (repository.existsByOwnerIdAndNameIgnoreCaseAndIdNot(ownerId, name, id)) {
             throw new ConflictException("Eine Firma mit dem Namen '%s' existiert bereits".formatted(name));
         }
         company.setName(name);
@@ -61,8 +70,8 @@ public class CompanyService {
      * ohnehin verhindern, aber mit einer unverständlichen Fehlermeldung.
      */
     @Transactional
-    public void delete(Long id) {
-        Company company = getEntity(id);
+    public void delete(Long ownerId, Long id) {
+        Company company = getEntity(ownerId, id);
         if (repository.hasApplications(id)) {
             throw new ConflictException(
                     "Firma '%s' hat noch Bewerbungen und kann nicht gelöscht werden".formatted(company.getName()));
@@ -72,9 +81,10 @@ public class CompanyService {
 
     /**
      * Für andere Services (z. B. Bewerbungen), die eine Firma als Entity brauchen.
+     * Wirft 404, wenn es die Firma nicht gibt ODER sie einem anderen Nutzer gehört.
      */
-    public Company getEntity(Long id) {
-        return repository.findById(id)
+    public Company getEntity(Long ownerId, Long id) {
+        return repository.findByIdAndOwnerId(id, ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException(RESOURCE_NAME, id));
     }
 }

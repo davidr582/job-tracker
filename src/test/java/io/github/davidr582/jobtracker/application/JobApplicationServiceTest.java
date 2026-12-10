@@ -53,7 +53,10 @@ class JobApplicationServiceTest {
 
     private JobApplicationService service;
 
-    private final Company company = new Company("ACME GmbH", null, null);
+    /** Der angemeldete Nutzer in allen Tests. */
+    private static final long OWNER = 7L;
+
+    private final Company company = new Company(OWNER, "ACME GmbH", null, null);
 
     @BeforeEach
     void setUp() {
@@ -63,21 +66,21 @@ class JobApplicationServiceTest {
 
     @Test
     void findById_unknownId_throwsNotFound() {
-        when(repository.findById(42L)).thenReturn(Optional.empty());
+        when(repository.findByIdAndOwnerId(42L, OWNER)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.findById(42L))
+        assertThatThrownBy(() -> service.findById(OWNER, 42L))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage("Bewerbung mit ID 42 wurde nicht gefunden");
     }
 
     @Test
     void create_withoutStatus_savesWishlistApplicationForCompany() {
-        when(companyService.getEntity(1L)).thenReturn(company);
+        when(companyService.getEntity(OWNER, 1L)).thenReturn(company);
         // save() soll einfach das übergebene Objekt zurückgeben, wie die echte Datenbank.
         when(repository.save(any(JobApplication.class))).thenAnswer(call -> call.getArgument(0));
         var request = new CreateApplicationRequest("  Java Developer ", 1L, null, null, null, null);
 
-        ApplicationResponse response = service.create(request);
+        ApplicationResponse response = service.create(OWNER, request);
 
         // ArgumentCaptor fängt das Objekt auf, das der Service an save() übergeben hat.
         ArgumentCaptor<JobApplication> saved = ArgumentCaptor.forClass(JobApplication.class);
@@ -85,15 +88,16 @@ class JobApplicationServiceTest {
         assertThat(saved.getValue().getStatus()).isEqualTo(ApplicationStatus.WISHLIST);
         assertThat(saved.getValue().getPosition()).isEqualTo("Java Developer");
         assertThat(saved.getValue().getCompany()).isSameAs(company);
+        assertThat(saved.getValue().getOwnerId()).isEqualTo(OWNER);
         assertThat(response.company().name()).isEqualTo("ACME GmbH");
     }
 
     @Test
     void create_unknownCompany_throwsAndSavesNothing() {
-        when(companyService.getEntity(99L)).thenThrow(new ResourceNotFoundException("Firma", 99L));
+        when(companyService.getEntity(OWNER, 99L)).thenThrow(new ResourceNotFoundException("Firma", 99L));
         var request = new CreateApplicationRequest("Dev", 99L, null, null, null, null);
 
-        assertThatThrownBy(() -> service.create(request)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.create(OWNER, request)).isInstanceOf(ResourceNotFoundException.class);
         verify(repository, never()).save(any());
     }
 
@@ -101,12 +105,12 @@ class JobApplicationServiceTest {
     void update_replacesFieldsAndCompanyButNotStatus() {
         var application = new JobApplication("Alt", company, ApplicationStatus.INTERVIEW, "https://alt.example",
                 TODAY.minusDays(9), "alte Notiz");
-        var newCompany = new Company("Neu AG", null, null);
-        when(repository.findById(7L)).thenReturn(Optional.of(application));
-        when(companyService.getEntity(2L)).thenReturn(newCompany);
+        var newCompany = new Company(OWNER, "Neu AG", null, null);
+        when(repository.findByIdAndOwnerId(7L, OWNER)).thenReturn(Optional.of(application));
+        when(companyService.getEntity(OWNER, 2L)).thenReturn(newCompany);
         when(repository.saveAndFlush(application)).thenReturn(application);
 
-        ApplicationResponse response = service.update(7L,
+        ApplicationResponse response = service.update(OWNER, 7L,
                 new UpdateApplicationRequest("  Neu  ", 2L, null, TODAY.minusDays(1), null));
 
         assertThat(response.position()).isEqualTo("Neu");
@@ -120,10 +124,10 @@ class JobApplicationServiceTest {
     @Test
     void changeStatus_toApplied_usesClockForAppliedOn() {
         var application = new JobApplication("Dev", company, ApplicationStatus.WISHLIST, null, null, null);
-        when(repository.findById(7L)).thenReturn(Optional.of(application));
+        when(repository.findByIdAndOwnerId(7L, OWNER)).thenReturn(Optional.of(application));
         when(repository.saveAndFlush(application)).thenReturn(application);
 
-        ApplicationResponse response = service.changeStatus(7L, ApplicationStatus.APPLIED);
+        ApplicationResponse response = service.changeStatus(OWNER, 7L, ApplicationStatus.APPLIED);
 
         assertThat(response.status()).isEqualTo(ApplicationStatus.APPLIED);
         assertThat(response.appliedOn()).isEqualTo(TODAY);
@@ -132,9 +136,9 @@ class JobApplicationServiceTest {
     @Test
     void changeStatus_forbidden_throwsAndSavesNothing() {
         var application = new JobApplication("Dev", company, ApplicationStatus.ACCEPTED, null, TODAY, null);
-        when(repository.findById(7L)).thenReturn(Optional.of(application));
+        when(repository.findByIdAndOwnerId(7L, OWNER)).thenReturn(Optional.of(application));
 
-        assertThatThrownBy(() -> service.changeStatus(7L, ApplicationStatus.REJECTED))
+        assertThatThrownBy(() -> service.changeStatus(OWNER, 7L, ApplicationStatus.REJECTED))
                 .isInstanceOf(InvalidStatusTransitionException.class);
         verify(repository, never()).saveAndFlush(any());
     }
@@ -142,18 +146,18 @@ class JobApplicationServiceTest {
     @Test
     @SuppressWarnings("unchecked")
     void findByCompany_unknownCompany_throwsWithoutQueryingApplications() {
-        when(companyService.getEntity(99L)).thenThrow(new ResourceNotFoundException("Firma", 99L));
+        when(companyService.getEntity(OWNER, 99L)).thenThrow(new ResourceNotFoundException("Firma", 99L));
 
-        assertThatThrownBy(() -> service.findByCompany(99L, Pageable.unpaged()))
+        assertThatThrownBy(() -> service.findByCompany(OWNER, 99L, Pageable.unpaged()))
                 .isInstanceOf(ResourceNotFoundException.class);
         verify(repository, never()).findAll(any(Specification.class), any(Pageable.class));
     }
 
     @Test
     void delete_unknownId_throwsAndDeletesNothing() {
-        when(repository.findById(5L)).thenReturn(Optional.empty());
+        when(repository.findByIdAndOwnerId(5L, OWNER)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.delete(5L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.delete(OWNER, 5L)).isInstanceOf(ResourceNotFoundException.class);
         // any(JobApplication.class) statt any(): Das Repository hat zwei delete()-Methoden
         // (Entity und DeleteSpecification), any() allein wäre mehrdeutig.
         verify(repository, never()).delete(any(JobApplication.class));

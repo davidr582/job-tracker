@@ -1,6 +1,7 @@
 package io.github.davidr582.jobtracker.application;
 
 import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
+import io.github.davidr582.jobtracker.security.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -35,8 +36,9 @@ public class CompanyApplicationsController {
     @ApiResponse(responseCode = "404", description = "Firma existiert nicht")
     @GetMapping("/api/companies/{companyId}/applications")
     public PagedModel<ApplicationResponse> findByCompany(
+            @CurrentUserId Long userId,
             @PathVariable Long companyId,
             @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return new PagedModel<>(service.findByCompany(companyId, pageable));
+        return new PagedModel<>(service.findByCompany(userId, companyId, pageable));
     }
 }

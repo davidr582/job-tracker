@@ -1,5 +1,8 @@
 package io.github.davidr582.jobtracker.application;
 
+import static io.github.davidr582.jobtracker.application.JobApplicationSpecifications.matching;
+import static io.github.davidr582.jobtracker.application.JobApplicationSpecifications.ownedBy;
+
 import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
 import io.github.davidr582.jobtracker.application.dto.CreateApplicationRequest;
 import io.github.davidr582.jobtracker.application.dto.UpdateApplicationRequest;
@@ -18,6 +21,10 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Der Service kennt weder HTTP noch JSON. Er arbeitet mit DTOs nach außen und
  * mit Entities nach innen.
+ *
+ * <p>Jede Methode bekommt als ersten Parameter die ID des angemeldeten Nutzers
+ * ({@code ownerId}) und sieht nur dessen Bewerbungen. Fremde Bewerbungen und Firmen
+ * ergeben 404, als gäbe es sie nicht (Begründung im CompanyService).
  *
  * <p>{@code @Transactional(readOnly = true)} auf Klassenebene: Jede Methode läuft
  * in einer lesenden Transaktion. Schreibende Methoden überschreiben das mit
@@ -44,32 +51,34 @@ public class JobApplicationService {
      * Seitengröße und Sortierung, die Spring aus den URL-Parametern
      * {@code ?page=0&size=20&sort=appliedOn,desc} baut.
      */
-    public Page<ApplicationResponse> findAll(ApplicationFilter filter, Pageable pageable) {
-        return repository.findAll(JobApplicationSpecifications.matching(filter), pageable)
+    public Page<ApplicationResponse> findAll(Long ownerId, ApplicationFilter filter, Pageable pageable) {
+        return repository.findAll(ownedBy(ownerId).and(matching(filter)), pageable)
                 .map(JobApplicationMapper::toResponse);
     }
 
-    /** Bewerbungen einer Firma. 404, wenn es die Firma nicht gibt (statt einer leeren Liste). */
-    public Page<ApplicationResponse> findByCompany(Long companyId, Pageable pageable) {
-        companyService.getEntity(companyId);
-        return findAll(ApplicationFilter.forCompany(companyId), pageable);
+    /** Bewerbungen einer Firma. 404, wenn es die Firma (für diesen Nutzer) nicht gibt. */
+    public Page<ApplicationResponse> findByCompany(Long ownerId, Long companyId, Pageable pageable) {
+        companyService.getEntity(ownerId, companyId);
+        return findAll(ownerId, ApplicationFilter.forCompany(companyId), pageable);
     }
 
-    public ApplicationResponse findById(Long id) {
-        return JobApplicationMapper.toResponse(getOrThrow(id));
+    public ApplicationResponse findById(Long ownerId, Long id) {
+        return JobApplicationMapper.toResponse(getOrThrow(ownerId, id));
     }
 
     @Transactional
-    public ApplicationResponse create(CreateApplicationRequest request) {
-        Company company = companyService.getEntity(request.companyId());
+    public ApplicationResponse create(Long ownerId, CreateApplicationRequest request) {
+        // Die Firma wird nutzerbezogen geladen: Eine fremde companyId ergibt 404.
+        // Der Besitzer der neuen Bewerbung kommt dann aus der Firma (siehe JobApplication).
+        Company company = companyService.getEntity(ownerId, request.companyId());
         JobApplication saved = repository.save(JobApplicationMapper.toEntity(request, company));
         return JobApplicationMapper.toResponse(saved);
     }
 
     @Transactional
-    public ApplicationResponse update(Long id, UpdateApplicationRequest request) {
-        JobApplication entity = getOrThrow(id);
-        Company company = companyService.getEntity(request.companyId());
+    public ApplicationResponse update(Long ownerId, Long id, UpdateApplicationRequest request) {
+        JobApplication entity = getOrThrow(ownerId, id);
+        Company company = companyService.getEntity(ownerId, request.companyId());
         JobApplicationMapper.updateEntity(entity, request, company);
         // saveAndFlush: Änderungen sofort in die Datenbank schreiben, damit
         // updatedAt in der Antwort schon den neuen Zeitstempel hat.
@@ -77,19 +86,19 @@ public class JobApplicationService {
     }
 
     @Transactional
-    public ApplicationResponse changeStatus(Long id, ApplicationStatus target) {
-        JobApplication entity = getOrThrow(id);
+    public ApplicationResponse changeStatus(Long ownerId, Long id, ApplicationStatus target) {
+        JobApplication entity = getOrThrow(ownerId, id);
         entity.changeStatus(target, LocalDate.now(clock));
         return JobApplicationMapper.toResponse(repository.saveAndFlush(entity));
     }
 
     @Transactional
-    public void delete(Long id) {
-        repository.delete(getOrThrow(id));
+    public void delete(Long ownerId, Long id) {
+        repository.delete(getOrThrow(ownerId, id));
     }
 
-    private JobApplication getOrThrow(Long id) {
-        return repository.findById(id)
+    private JobApplication getOrThrow(Long ownerId, Long id) {
+        return repository.findByIdAndOwnerId(id, ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException(RESOURCE_NAME, id));
     }
 }

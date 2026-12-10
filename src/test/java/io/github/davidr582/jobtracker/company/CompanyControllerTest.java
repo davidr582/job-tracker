@@ -1,7 +1,9 @@
 package io.github.davidr582.jobtracker.company;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static io.github.davidr582.jobtracker.security.WebMvcSecurityTestConfig.USER_ID;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
@@ -36,7 +38,7 @@ class CompanyControllerTest {
 
     @Test
     void findAll_returnsJsonArray() {
-        when(service.findAll()).thenReturn(List.of(ACME));
+        when(service.findAll(USER_ID)).thenReturn(List.of(ACME));
 
         assertThat(mvc.get().uri("/api/companies"))
                 .hasStatusOk()
@@ -46,7 +48,7 @@ class CompanyControllerTest {
 
     @Test
     void create_validRequest_returns201() {
-        when(service.create(any())).thenReturn(ACME);
+        when(service.create(eq(USER_ID), any())).thenReturn(ACME);
 
         assertThat(mvc.post().uri("/api/companies")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -72,7 +74,7 @@ class CompanyControllerTest {
 
     @Test
     void create_duplicateName_returns409() {
-        when(service.create(any())).thenThrow(new ConflictException("Eine Firma mit dem Namen 'ACME GmbH' existiert bereits"));
+        when(service.create(eq(USER_ID), any())).thenThrow(new ConflictException("Eine Firma mit dem Namen 'ACME GmbH' existiert bereits"));
 
         assertThat(mvc.post().uri("/api/companies")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -88,7 +90,7 @@ class CompanyControllerTest {
     @Test
     void delete_companyWithApplications_returns409() {
         // Für void-Methoden heißt es doThrow(...).when(mock).methode(...)
-        doThrow(new ConflictException("Firma hat noch Bewerbungen")).when(service).delete(1L);
+        doThrow(new ConflictException("Firma hat noch Bewerbungen")).when(service).delete(USER_ID, 1L);
 
         assertThat(mvc.delete().uri("/api/companies/1")).hasStatus(HttpStatus.CONFLICT);
     }

@@ -237,6 +237,74 @@ class JobTrackerIntegrationTest {
                 .hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
+    // ------------------------------------------------------------------ Datentrennung
+
+    /**
+     * Das "Fertig, wenn" von Etappe 4: Zwei Nutzer arbeiten parallel und sehen
+     * nichts voneinander. Jeder Zugriff auf fremde Daten ergibt 404, als gäbe es
+     * sie nicht, auch Ändern und Löschen.
+     */
+    @Test
+    void twoUsers_cannotSeeOrTouchEachOthersData() throws Exception {
+        // Anna (der Nutzer aus @BeforeEach) legt Firma und Bewerbung an
+        long annasCompany = idOf(send("POST", "/api/companies", """
+                {"name": "Geheim GmbH"}
+                """), HttpStatus.CREATED);
+        long annasApplication = idOf(send("POST", "/api/applications", """
+                {"position": "Annas Stelle", "companyId": %d}
+                """.formatted(annasCompany)), HttpStatus.CREATED);
+        String anna = bearer;
+
+        // Ben meldet sich an
+        String ben = registerAndLogin(uniqueEmail());
+        bearer = ben;
+
+        // Listen: leer
+        assertThat(get("/api/companies")).hasStatusOk().bodyJson().extractingPath("$").asArray().isEmpty();
+        assertThat(get("/api/applications")).hasStatusOk()
+                .bodyJson().extractingPath("$.page.totalElements").isEqualTo(0);
+        assertThat(get("/api/applications?companyId=" + annasCompany)).hasStatusOk()
+                .bodyJson().extractingPath("$.page.totalElements").isEqualTo(0);
+
+        // Einzelzugriffe: 404 statt 403, damit Ben nicht einmal erfährt, dass es die IDs gibt
+        assertThat(get("/api/companies/" + annasCompany)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(get("/api/companies/" + annasCompany + "/applications")).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(get("/api/applications/" + annasApplication)).hasStatus(HttpStatus.NOT_FOUND);
+
+        // Ändern und Löschen: ebenfalls 404
+        assertThat(send("PUT", "/api/companies/" + annasCompany, """
+                {"name": "Gekapert"}
+                """)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(changeStatus(annasApplication, "WITHDRAWN")).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(delete("/api/applications/" + annasApplication)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(delete("/api/companies/" + annasCompany)).hasStatus(HttpStatus.NOT_FOUND);
+
+        // Eine Bewerbung an Annas Firma hängen: 404 (Firma "gibt es nicht")
+        assertThat(send("POST", "/api/applications", """
+                {"position": "Trojaner", "companyId": %d}
+                """.formatted(annasCompany))).hasStatus(HttpStatus.NOT_FOUND);
+
+        // Eigene Bewerbung auf Annas Firma umhängen: ebenfalls 404
+        long bensCompany = idOf(send("POST", "/api/companies", """
+                {"name": "Geheim GmbH"}
+                """), HttpStatus.CREATED);   // gleicher Name wie bei Anna: erlaubt, Namen sind pro Nutzer eindeutig
+        long bensApplication = idOf(send("POST", "/api/applications", """
+                {"position": "Bens Stelle", "companyId": %d}
+                """.formatted(bensCompany)), HttpStatus.CREATED);
+        assertThat(send("PUT", "/api/applications/" + bensApplication, """
+                {"position": "Bens Stelle", "companyId": %d}
+                """.formatted(annasCompany))).hasStatus(HttpStatus.NOT_FOUND);
+
+        // Und bei Anna ist alles noch unverändert da
+        bearer = anna;
+        assertThat(get("/api/applications/" + annasApplication)).hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.status", s -> assertThat(s).asString().isEqualTo("WISHLIST"))
+                .hasPathSatisfying("$.company.name", n -> assertThat(n).asString().isEqualTo("Geheim GmbH"));
+        assertThat(get("/api/applications")).hasStatusOk()
+                .bodyJson().extractingPath("$.page.totalElements").isEqualTo(1);
+    }
+
     // ------------------------------------------------------------------ Doku
 
     @Test
