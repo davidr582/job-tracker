@@ -5,7 +5,7 @@
 Eine REST-API (später mit Web-Oberfläche) zum Verwalten der eigenen Bewerbungen,
 gebaut mit Java und Spring Boot.
 
-> 🚧 Projekt im Aufbau – aktuell: **Etappe 3 (Tests, CI & API-Doku)**
+> 🚧 Projekt im Aufbau – aktuell: **Etappe 4 (Benutzer & Sicherheit)**
 
 ## Lokal starten
 
@@ -18,14 +18,32 @@ docker compose up -d          # PostgreSQL (Port 5432) und Adminer (Port 8081) s
 
 Beim ersten Start legt Flyway das Schema an und lädt Demo-Daten.
 
+Fast alle Endpunkte brauchen ein Token. Demo-Konten (nur im Profil `dev`):
+
+| E-Mail | Passwort | Rolle |
+|---|---|---|
+| `demo@example.com` | `demo1234` | USER, besitzt die Demo-Daten |
+| `admin@example.com` | `admin1234` | ADMIN |
+
+`POST /api/auth/login` liefert ein JWT, das bei jeder weiteren Anfrage als
+`Authorization: Bearer <token>` mitgeschickt wird. In Swagger UI: Login ausführen,
+Token kopieren, oben rechts auf *Authorize* klicken.
+
 | Was | Wo |
 |---|---|
 | API | http://localhost:8080/api/applications, http://localhost:8080/api/companies |
 | API-Dokumentation (Swagger UI) | http://localhost:8080/swagger-ui.html |
 | Datenbank-Oberfläche (Adminer) | http://localhost:8081 (System: PostgreSQL, Server: `postgres`, Benutzer/Passwort/DB: `jobtracker`) |
-| Beispiel-Requests | [`http/applications.http`](http/applications.http), [`http/companies.http`](http/companies.http) |
+| Beispiel-Requests | zuerst [`http/auth.http`](http/auth.http) (Login), dann [`http/applications.http`](http/applications.http), [`http/companies.http`](http/companies.http) |
 
 Datenbank zurücksetzen (alle Daten löschen): `docker compose down -v`
+
+Außerhalb der Profile `dev` und `test` startet die App nur mit diesen Umgebungsvariablen:
+
+| Variable | Bedeutung |
+|---|---|
+| `JOBTRACKER_JWT_SECRET` | Schlüssel zum Signieren der Tokens, Base64, mindestens 32 Byte (z. B. `openssl rand -base64 32`) |
+| `JOBTRACKER_CORS_ALLOWED_ORIGINS` | optional: Adresse(n) des Frontends, kommagetrennt |
 
 ## Tests
 
@@ -41,14 +59,18 @@ automatisch in Docker startet. Der Abdeckungsbericht liegt danach unter
 |---|---|---|
 | Unit | JUnit 5, AssertJ | Statusregeln (alle 64 Übergänge), Entity-Logik |
 | Service | Mockito | Geschäftslogik ohne Datenbank |
-| Web | `@WebMvcTest`, MockMvcTester | Statuscodes, JSON, Validierung, Fehlerformat |
+| Web | `@WebMvcTest`, MockMvcTester, spring-security-test | Statuscodes, JSON, Validierung, Fehlerformat |
 | Datenbank | `@DataJpaTest`, Testcontainers | Filter-Abfragen, Constraints, N+1-Schutz |
-| Integration | `@SpringBootTest` | kompletter Ablauf durch alle Schichten |
+| Integration | `@SpringBootTest` | kompletter Ablauf mit echten JWTs, 401/403, CORS, zwei Nutzer ohne gegenseitigen Zugriff |
 
 ## API im Überblick
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
+| POST | `/api/auth/register` | Konto anlegen (ohne Token) |
+| POST | `/api/auth/login` | Einloggen, liefert JWT (ohne Token) |
+| GET | `/api/auth/me` | Eigenes Konto |
+| GET | `/api/admin/users` | Alle Konten (nur ADMIN) |
 | GET | `/api/applications` | Liste mit Filtern (`status`, `companyId`, `appliedFrom`, `appliedTo`) und Paging (`page`, `size`, `sort`) |
 | GET / PUT / DELETE | `/api/applications/{id}` | Bewerbung lesen, ersetzen, löschen |
 | POST | `/api/applications` | Bewerbung anlegen |
@@ -57,11 +79,14 @@ automatisch in Docker startet. Der Abdeckungsbericht liegt danach unter
 | GET / PUT / DELETE | `/api/companies/{id}` | Firma lesen, ersetzen, löschen (nur ohne Bewerbungen) |
 | GET | `/api/companies/{id}/applications` | Bewerbungen einer Firma |
 
+Jeder Nutzer sieht nur seine eigenen Firmen und Bewerbungen. Fremde IDs ergeben 404.
+
 Erlaubte Statusübergänge: siehe [`ApplicationStatus.java`](src/main/java/io/github/davidr582/jobtracker/application/ApplicationStatus.java).
 
 ## Geplanter Tech-Stack
 
 - Java 25 und Spring Boot 4
+- Spring Security (JWT, BCrypt)
 - PostgreSQL und Flyway
 - JUnit 5, Mockito, Testcontainers
 - Docker und GitHub Actions
@@ -72,7 +97,7 @@ Erlaubte Statusübergänge: siehe [`ApplicationStatus.java`](src/main/java/io/gi
 - [x] Etappe 1: REST-API-Grundgerüst
 - [x] Etappe 2: Datenbank & Geschäftslogik
 - [x] Etappe 3: Tests, CI & API-Doku
-- [ ] Etappe 4: Benutzer & Sicherheit
+- [x] Etappe 4: Benutzer & Sicherheit
 - [ ] Etappe 5: Domäne erweitern & Statistik
 - [ ] Etappe 6: Docker & Deployment
 - [ ] Etappe 7: Frontend

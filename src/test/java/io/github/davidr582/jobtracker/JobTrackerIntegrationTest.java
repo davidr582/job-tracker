@@ -388,6 +388,12 @@ class JobTrackerIntegrationTest {
                 .hasStatusOk()
                 .bodyJson()
                 .hasPathSatisfying("$.info.title", t -> assertThat(t).asString().isEqualTo("Job-Tracker API"))
+                // "Authorize"-Knopf in Swagger UI: Bearer-Token als Standard für alle Endpunkte ...
+                .hasPathSatisfying("$.components.securitySchemes.bearerAuth.scheme",
+                        s -> assertThat(s).asString().isEqualTo("bearer"))
+                .hasPathSatisfying("$.security[0].bearerAuth", s -> assertThat(s).asArray().isEmpty())
+                // ... außer Login und Registrieren
+                .hasPathSatisfying("$.paths['/api/auth/login'].post.security", s -> assertThat(s).asArray().isEmpty())
                 .hasPathSatisfying("$.paths", paths -> assertThat(paths).asMap().containsOnlyKeys(
                         "/api/applications",
                         "/api/applications/{id}",

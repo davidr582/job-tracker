@@ -6,6 +6,7 @@ import io.github.davidr582.jobtracker.auth.dto.TokenResponse;
 import io.github.davidr582.jobtracker.security.CurrentUserId;
 import io.github.davidr582.jobtracker.user.dto.UserResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -30,12 +31,14 @@ public class AuthController {
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Neues Konto anlegen (Rolle USER)")
+    @SecurityRequirements // leer = ohne Token erreichbar (Schloss-Symbol in Swagger fällt weg)
     public UserResponse register(@Valid @RequestBody RegisterRequest request) {
         return authService.register(request);
     }
 
     @PostMapping("/login")
     @Operation(summary = "Einloggen und ein JWT erhalten")
+    @SecurityRequirements
     public TokenResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
     }

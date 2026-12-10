@@ -5,21 +5,27 @@
 ### In IntelliJ: links neben einem Request auf den grünen Pfeil klicken.
 ### Die Zeilen mit "> {% ... %}" merken sich die ID der zuletzt angelegten
 ### Bewerbung, damit die folgenden Requests sie verwenden können.
+###
+### Vorher in auth.http einloggen: Das setzt {{token}}.
 ### =====================================================================
 
 @baseUrl = http://localhost:8080/api/applications
 
 ### Liste: neueste zuerst, 20 pro Seite (Standard) → 200
 GET {{baseUrl}}
+Authorization: Bearer {{token}}
 
 ### Filter und Paging kombiniert → 200
 GET {{baseUrl}}?status=INTERVIEW&appliedFrom=2026-11-01&appliedTo=2026-12-31&page=0&size=10&sort=appliedOn,desc
+Authorization: Bearer {{token}}
 
 ### Sortieren nach Firmenname → 200
 GET {{baseUrl}}?sort=company.name,asc
+Authorization: Bearer {{token}}
 
 ### Bewerbung anlegen (companyId aus GET /api/companies) → 201 Created
 POST {{baseUrl}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -33,21 +39,25 @@ Content-Type: application/json
 
 ### Eine Bewerbung → 200
 GET {{baseUrl}}/{{id}}
+Authorization: Bearer {{token}}
 
 ### Status wechseln: WISHLIST → APPLIED (setzt appliedOn auf heute) → 200
 PATCH {{baseUrl}}/{{id}}/status
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "status": "APPLIED" }
 
 ### Status wechseln: APPLIED → INTERVIEW → 200
 PATCH {{baseUrl}}/{{id}}/status
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "status": "INTERVIEW" }
 
 ### Bewerbung ersetzen (ohne Status, der geht nur über PATCH) → 200
 PUT {{baseUrl}}/{{id}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -60,6 +70,7 @@ Content-Type: application/json
 
 ### Bewerbung löschen → 204 No Content
 DELETE {{baseUrl}}/{{id}}
+Authorization: Bearer {{token}}
 
 ### ---------------------------------------------------------------------
 ### Fehlerfälle
@@ -68,21 +79,25 @@ DELETE {{baseUrl}}/{{id}}
 ### Verbotener Statuswechsel (REJECTED ist ein Endzustand) → 409
 ### (Bewerbung 2 ist in den Demo-Daten REJECTED)
 PATCH {{baseUrl}}/2/status
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "status": "APPLIED" }
 
 ### Unbekannte ID → 404
 GET {{baseUrl}}/999999
+Authorization: Bearer {{token}}
 
 ### Unbekannte Firma → 404
 POST {{baseUrl}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "position": "Dev", "companyId": 999999 }
 
 ### Pflichtfelder fehlen, Datum in der Zukunft, kaputte URL → 400 mit Feldliste
 POST {{baseUrl}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -93,9 +108,11 @@ Content-Type: application/json
 
 ### Unbekanntes Sortierfeld → 400
 GET {{baseUrl}}?sort=gibtsNicht
+Authorization: Bearer {{token}}
 
 ### Unbekannter Status → 400
 PATCH {{baseUrl}}/1/status
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "status": "VIELLEICHT" }
