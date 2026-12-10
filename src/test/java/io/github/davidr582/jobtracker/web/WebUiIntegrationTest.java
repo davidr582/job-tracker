@@ -171,6 +171,87 @@ class WebUiIntegrationTest {
     }
 
     @Test
+    void board_afterAMove_offersUndo_whichPutsTheCardBack() {
+        ApplicationResponse app = createApplication(me, "Verklickt", ApplicationStatus.APPLIED);
+
+        MvcTestResult moved = mvc.post().uri("/board/applications/{id}/status", app.id()).with(as(me)).with(csrf())
+                .header("HX-Request", "true").param("status", "REJECTED").exchange();
+        long newVersion = applications.findById(me.id(), app.id()).version();
+        assertThat(moved).hasStatusOk().bodyText()
+                .contains("Absage", "Rückgängig", "/board/applications/" + app.id() + "/status/undo")
+                .contains("name=\"version\" value=\"" + newVersion + "\"");
+
+        MvcTestResult undone = mvc.post().uri("/board/applications/{id}/status/undo", app.id()).with(as(me))
+                .with(csrf()).header("HX-Request", "true").param("version", Long.toString(newVersion)).exchange();
+        assertThat(undone).hasStatusOk().bodyText()
+                .startsWith("<div id=\"board\"")
+                .contains("Zurückgenommen", "Verklickt")
+                .doesNotContain("Rückgängig</button>");
+        assertThat(applications.findById(me.id(), app.id()).status()).isEqualTo(ApplicationStatus.APPLIED);
+        assertThat(applications.history(me.id(), app.id())).isEmpty();
+    }
+
+    @Test
+    void board_undoWithOutdatedVersion_changesNothing() {
+        ApplicationResponse app = createApplication(me, "Zweimal geändert", ApplicationStatus.APPLIED);
+        ApplicationResponse first = applications.changeStatus(me.id(), app.id(), ApplicationStatus.SCREENING, null);
+        applications.changeStatus(me.id(), app.id(), ApplicationStatus.INTERVIEW, null);   // z. B. in einem anderen Tab
+
+        assertThat(mvc.post().uri("/board/applications/{id}/status/undo", app.id()).with(as(me)).with(csrf())
+                .header("HX-Request", "true").param("version", first.version().toString()))
+                .hasStatusOk().bodyText().contains("notice error");
+        assertThat(applications.findById(me.id(), app.id()).status()).isEqualTo(ApplicationStatus.INTERVIEW);
+    }
+
+    @Test
+    void board_undoWithoutJavaScript_redirectsAndShowsTheNotice() {
+        ApplicationResponse app = createApplication(me, "Ohne JS", ApplicationStatus.APPLIED);
+        applications.changeStatus(me.id(), app.id(), ApplicationStatus.INTERVIEW, null);
+
+        MvcTestResult result = mvc.post().uri("/board/applications/{id}/status/undo", app.id()).with(as(me))
+                .with(csrf()).exchange();
+
+        assertThat(result).hasStatus3xxRedirection().hasRedirectedUrl("/board")
+                .flash().containsKey("moved");
+        assertThat(applications.findById(me.id(), app.id()).status()).isEqualTo(ApplicationStatus.APPLIED);
+    }
+
+    @Test
+    void board_cardsCarryWhatDragAndDropNeeds() throws Exception {
+        ApplicationResponse open = createApplication(me, "Offen", ApplicationStatus.WISHLIST);
+        ApplicationResponse done = createApplication(me, "Fertig", ApplicationStatus.REJECTED);
+
+        String html = mvc.get().uri("/board").with(as(me)).exchange().getResponse().getContentAsString();
+
+        assertThat(html)
+                .contains("data-drop-status=\"INTERVIEW\"", "data-drop-status=\"ACCEPTED\"")
+                .contains("data-move-url=\"/board/applications/" + open.id() + "/status\"")
+                .contains("data-allowed=\"APPLIED WITHDRAWN\"");
+        // Eine abgeschlossene Karte ist nicht ziehbar
+        String doneCard = html.substring(html.indexOf("id=\"card-" + done.id() + "\""));
+        assertThat(doneCard.substring(0, doneCard.indexOf('>'))).doesNotContain("draggable", "data-move-url");
+    }
+
+    @Test
+    void detail_undoButton_takesBackTheLastChange() {
+        ApplicationResponse app = createApplication(me, "Detail", ApplicationStatus.APPLIED);
+        ApplicationResponse moved = applications.changeStatus(me.id(), app.id(), ApplicationStatus.OFFER, null);
+        assertThat(mvc.get().uri("/applications/{id}", app.id()).with(as(me))).bodyText()
+                .contains("Letzten Wechsel rückgängig");
+
+        assertThat(mvc.post().uri("/applications/{id}/status/undo", app.id()).with(as(me)).with(csrf())
+                .param("version", moved.version().toString()))
+                .hasStatus3xxRedirection().hasRedirectedUrl("/applications/" + app.id());
+        assertThat(applications.findById(me.id(), app.id()).status()).isEqualTo(ApplicationStatus.APPLIED);
+
+        // Ohne Historie gibt es nichts zurückzunehmen: kein Knopf, und ein POST zeigt einen Hinweis
+        assertThat(mvc.get().uri("/applications/{id}", app.id()).with(as(me))).bodyText()
+                .doesNotContain("Letzten Wechsel rückgängig");
+        assertThat(mvc.post().uri("/applications/{id}/status/undo", app.id()).with(as(me)).with(csrf()))
+                .hasStatus3xxRedirection().flash().containsKey("error");
+    }
+
+    @Test
     void board_withoutJavaScript_redirectsBackToTheBoard() {
         ApplicationResponse app = createApplication(me, "Fullstack", ApplicationStatus.WISHLIST);
 

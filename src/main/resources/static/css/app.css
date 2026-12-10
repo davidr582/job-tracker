@@ -29,6 +29,23 @@ button.small, a.small[role="button"] { padding: 0.25rem 0.6rem; font-size: 0.85r
 /* Lange deutsche Wörter mit Bindestrich umbrechen (nutzt lang="de" der Seite) */
 .card { hyphens: auto; overflow-wrap: break-word; }
 .card select { margin: 0.5rem 0 0; padding: 0.3rem 0.5rem; font-size: 0.85rem; }
+
+/* Drag & Drop (app.js): ziehbare Karten, erlaubte Ziele, Ziel unter dem Mauszeiger */
+.card[draggable="true"] { cursor: grab; }
+.card.is-dragged { opacity: 0.5; }
+.board .column, .dropzone { transition: outline-color 0.15s, background-color 0.15s; outline: 2px dashed transparent; outline-offset: -2px; }
+.dragging .column:not(.drop-ok):not(:has(.drop-ok)) { opacity: 0.6; }
+.dragging .drop-ok { outline-color: var(--pico-primary); }
+.dragging .drop-hover { background-color: var(--pico-primary-focus); }
+/* Die Ablagefelder in "Abgeschlossen" erscheinen nur während des Ziehens */
+.dropzones { display: none; gap: 0.5rem; margin-bottom: 0.75rem; }
+.dragging .dropzones { display: grid; }
+.dropzone { padding: 0.6rem; text-align: center; font-size: 0.85rem; border-radius: var(--pico-border-radius); background: var(--pico-background-color); color: var(--pico-muted-color); }
+.dropzone.drop-ok { color: inherit; }
+/* Hinweis "… → Interview [Rückgängig]" */
+.notice.moved { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.notice.moved form { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .board .column, .dropzone { transition: none; } }
 .muted { color: var(--pico-muted-color); font-size: 0.85rem; }
 .tags { list-style: none; padding: 0; margin: 0.4rem 0 0; display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .tags li { list-style: none; margin: 0; font-size: 0.75rem; padding: 0.05rem 0.45rem; border-radius: 1rem; background: var(--pico-muted-border-color); }

@@ -15,7 +15,8 @@ import java.util.Set;
  * OFFER      → ACCEPTED, REJECTED, WITHDRAWN
  * ACCEPTED, REJECTED, WITHDRAWN → nichts (Endzustände)
  * </pre>
- * Man kann Schritte überspringen (APPLIED → OFFER), aber nie zurückgehen.
+ * Man kann Schritte überspringen (APPLIED → OFFER), aber nicht zurückgehen. Einen
+ * versehentlichen Wechsel macht {@link JobApplication#undoLastStatusChange} rückgängig.
  */
 public enum ApplicationStatus {
     /** Interessante Stelle, noch nicht beworben. */

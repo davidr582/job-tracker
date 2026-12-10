@@ -9,19 +9,58 @@
     <div id="board" th:fragment="board">
         <p th:if="${error}" class="notice error" role="alert" th:text="${error}"></p>
 
+        <!-- Nach einem Wechsel: was passiert ist, plus "Rückgängig" (nimmt den letzten Wechsel zurück) -->
+        <div th:if="${moved}" class="notice success moved" role="status">
+            <span th:if="${!moved.undone}">
+                „<span th:text="${moved.position}">Position</span>“ →
+                <strong th:text="#{status.__${moved.status}__}">Status</strong>
+            </span>
+            <span th:if="${moved.undone}">
+                Zurückgenommen: „<span th:text="${moved.position}">Position</span>“ ist wieder in
+                <strong th:text="#{status.__${moved.status}__}">Status</strong>
+            </span>
+            <form th:unless="${moved.undone}" class="inline" method="post"
+                  th:action="@{/board/applications/{id}/status/undo(id=${moved.id})}"
+                  th:hx-post="@{/board/applications/{id}/status/undo(id=${moved.id})}"
+                  hx-target="#board" hx-swap="outerHTML">
+                <input type="hidden" name="version" th:value="${moved.version}">
+                <button type="submit" class="secondary outline small">Rückgängig</button>
+            </form>
+        </div>
+
         <p th:if="${columns.?[!cards.isEmpty()].isEmpty()}" class="notice">
             Noch keine Bewerbungen. <a th:href="@{/applications/new}">Erste Bewerbung anlegen</a>
         </p>
 
         <div class="board">
-            <section class="column" th:each="col : ${columns}">
+            <!--
+              Drag & Drop (app.js): Ablageziele tragen data-drop-status. Aktive Spalten sind
+              selbst ein Ziel; "Abgeschlossen" zeigt beim Ziehen drei Felder (Angenommen,
+              Absage, Zurückgezogen), weil es dort mehrere mögliche Status gibt.
+            -->
+            <section class="column" th:each="col : ${columns}"
+                     th:data-drop-status="${col.status}">
                 <h2>
                     <span th:text="${col.status} ? #{status.__${col.status}__} : 'Abgeschlossen'">Status</span>
                     <small class="count" th:text="${col.cards.size()}">0</small>
                 </h2>
 
-                <article class="card" th:each="app : ${col.cards}" th:id="'card-' + ${app.id}">
-                    <a th:href="@{/applications/{id}(id=${app.id})}"><strong th:text="${app.position}">Position</strong></a>
+                <div th:if="${col.status == null}" class="dropzones">
+                    <div class="dropzone" th:each="target : ${col.dropTargets()}"
+                         th:data-drop-status="${target}" th:text="#{status.__${target}__}"></div>
+                </div>
+
+                <!--
+                  Ziehbar sind nur Karten, die noch weiter können. data-allowed nennt die
+                  erlaubten Ziele, damit app.js die passenden Spalten hervorheben kann.
+                -->
+                <article class="card" th:each="app : ${col.cards}" th:id="'card-' + ${app.id}"
+                         th:draggable="${app.status.isFinal()} ? null : 'true'"
+                         th:data-move-url="${app.status.isFinal()} ? null : @{/board/applications/{id}/status(id=${app.id})}"
+                         th:data-version="${app.version}"
+                         th:data-allowed="${#strings.setJoin(app.status.allowedNextStatuses(), ' ')}">
+                    <!-- draggable="false": Sonst zieht der Browser beim Greifen am Titel nur den Link -->
+                    <a th:href="@{/applications/{id}(id=${app.id})}" draggable="false"><strong th:text="${app.position}">Position</strong></a>
                     <div class="muted" th:text="${app.company.name}">Firma</div>
                     <div class="muted" th:if="${app.appliedOn}"
                          th:text="'Beworben am ' + ${#temporals.format(app.appliedOn, 'dd.MM.yyyy')}"></div>

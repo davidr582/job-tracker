@@ -74,6 +74,17 @@ public class ApplicationPageController {
         return "redirect:/applications/" + id;
     }
 
+    @PostMapping("/{id}/status/undo")
+    String undoStatus(@AuthenticationPrincipal AppUser user, @PathVariable Long id,
+                      @RequestParam(required = false) Long version, RedirectAttributes redirect) {
+        try {
+            applications.undoLastStatusChange(user.id(), id, version);
+        } catch (ConflictException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/applications/" + id;
+    }
+
     // ------------------------------------------------------------------ Anlegen
 
     @GetMapping("/new")
