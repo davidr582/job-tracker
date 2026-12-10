@@ -51,3 +51,11 @@ dd { margin: 0; }
 /* Zeilenumbrüche aus der Notiz anzeigen, ohne HTML zu erlauben */
 .notes { white-space: pre-line; }
 .history { padding-left: 1.2rem; }
+
+/* Firmen */
+.page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.page-head h1 { margin: 0; }
+.page-head [role="button"] { width: auto; }
+ul.plain { padding-left: 0; }
+ul.plain li { list-style: none; display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; }
+#contacts { margin-top: 2rem; }

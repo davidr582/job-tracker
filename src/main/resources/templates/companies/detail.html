@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${company.name})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container">
+    <p th:if="${error}" class="notice error" role="alert" th:text="${error}"></p>
+
+    <hgroup>
+        <h1 th:text="${company.name}">Firma</h1>
+        <p th:text="${company.location} ?: 'Ort unbekannt'">Ort</p>
+    </hgroup>
+
+    <div class="grid detail">
+        <article>
+            <dl>
+                <dt>Website</dt>
+                <dd><a th:if="${company.website}" th:href="${company.website}" th:text="${company.website}"
+                       target="_blank" rel="noopener noreferrer"></a><span th:unless="${company.website}">–</span></dd>
+                <dt>Angelegt</dt>
+                <dd th:text="${@uiFormat.dateTime(company.createdAt)}"></dd>
+            </dl>
+            <footer class="actions">
+                <a th:href="@{/companies/{id}/edit(id=${company.id})}" role="button">Bearbeiten</a>
+                <form class="inline" method="post" th:action="@{/companies/{id}/delete(id=${company.id})}"
+                      data-confirm="Diese Firma wirklich löschen? Ihre Kontakte werden mitgelöscht.">
+                    <button type="submit" class="secondary outline danger">Löschen</button>
+                </form>
+            </footer>
+        </article>
+
+        <article>
+            <h2>Bewerbungen</h2>
+            <p th:if="${applications.isEmpty()}" class="muted">Noch keine Bewerbungen bei dieser Firma.</p>
+            <ul th:unless="${applications.isEmpty()}" class="plain">
+                <li th:each="a : ${applications}">
+                    <a th:href="@{/applications/{id}(id=${a.id})}" th:text="${a.position}"></a>
+                    <mark th:class="'status-' + ${a.status}" th:text="#{status.__${a.status}__}"></mark>
+                </li>
+            </ul>
+        </article>
+    </div>
+
+    <section id="contacts">
+        <h2>Ansprechpartner</h2>
+        <p th:if="${contacts.isEmpty()}" class="muted">Noch keine Ansprechpartner eingetragen.</p>
+        <table th:unless="${contacts.isEmpty()}">
+            <thead><tr><th>Name</th><th>Rolle</th><th>E-Mail</th><th>Telefon</th><th>Notizen</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="ct : ${contacts}">
+                <td th:text="${ct.name}"></td>
+                <td th:text="${ct.role} ?: '–'"></td>
+                <td><a th:if="${ct.email}" th:href="'mailto:' + ${ct.email}" th:text="${ct.email}"></a><span
+                        th:unless="${ct.email}">–</span></td>
+                <td th:text="${ct.phone} ?: '–'"></td>
+                <td class="notes" th:text="${ct.notes} ?: ''"></td>
+                <td>
+                    <form class="inline" method="post" data-confirm="Diesen Ansprechpartner löschen?"
+                          th:action="@{/companies/{c}/contacts/{k}/delete(c=${company.id},k=${ct.id})}">
+                        <button type="submit" class="secondary outline small">Löschen</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+
+        <details th:object="${contactForm}" th:open="${#fields.hasAnyErrors()}">
+            <summary role="button" class="secondary outline">Ansprechpartner hinzufügen</summary>
+            <form method="post" novalidate th:action="@{/companies/{id}/contacts(id=${company.id})}">
+                <div class="grid">
+                    <label>Name *
+                        <input type="text" th:field="*{name}"
+                               th:attrappend="aria-invalid=${#fields.hasErrors('name')} ? 'true'">
+                        <small class="field-error" th:errors="*{name}"></small>
+                    </label>
+                    <label>Rolle
+                        <input type="text" th:field="*{role}" placeholder="z. B. Recruiterin"
+                               th:attrappend="aria-invalid=${#fields.hasErrors('role')} ? 'true'">
+                        <small class="field-error" th:errors="*{role}"></small>
+                    </label>
+                </div>
+                <div class="grid">
+                    <label>E-Mail
+                        <input type="email" th:field="*{email}"
+                               th:attrappend="aria-invalid=${#fields.hasErrors('email')} ? 'true'">
+                        <small class="field-error" th:errors="*{email}"></small>
+                    </label>
+                    <label>Telefon
+                        <input type="tel" th:field="*{phone}"
+                               th:attrappend="aria-invalid=${#fields.hasErrors('phone')} ? 'true'">
+                        <small class="field-error" th:errors="*{phone}"></small>
+                    </label>
+                </div>
+                <label>Notizen
+                    <textarea th:field="*{notes}" rows="2"
+                              th:attrappend="aria-invalid=${#fields.hasErrors('notes')} ? 'true'"></textarea>
+                    <small class="field-error" th:errors="*{notes}"></small>
+                </label>
+                <button type="submit">Hinzufügen</button>
+            </form>
+        </details>
+    </section>
+</main>
+</body>
+</html>

@@ -13,6 +13,7 @@ import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
 import io.github.davidr582.jobtracker.application.dto.CreateApplicationRequest;
 import io.github.davidr582.jobtracker.company.CompanyService;
 import io.github.davidr582.jobtracker.company.dto.CompanyRequest;
+import io.github.davidr582.jobtracker.contact.ContactService;
 import io.github.davidr582.jobtracker.interview.InterviewService;
 import io.github.davidr582.jobtracker.security.AppUser;
 import io.github.davidr582.jobtracker.security.AppUserDetailsService;
@@ -62,6 +63,8 @@ class WebUiIntegrationTest {
     JobApplicationService applications;
     @Autowired
     InterviewService interviews;
+    @Autowired
+    ContactService contacts;
 
     private AppUser me;
 
@@ -294,6 +297,89 @@ class WebUiIntegrationTest {
         assertThat(mvc.post().uri("/applications/{id}/interviews", app.id()).with(as(me)).with(csrf())
                 .param("type", "PHONE"))
                 .hasStatusOk().bodyText().contains("<html", "aria-invalid=\"true\"");
+    }
+
+    // ------------------------------------------------------------------ Firmen
+
+    @Test
+    void companies_createListEditAndDelete() {
+        String name = "Acme " + UUID.randomUUID();
+        MvcTestResult created = mvc.post().uri("/companies").with(as(me)).with(csrf())
+                .param("name", "  " + name + "  ").param("website", "").param("location", "Leipzig").exchange();
+        assertThat(created).hasStatus3xxRedirection();
+        String location = created.getResponse().getRedirectedUrl();
+        assertThat(location).matches("/companies/\\d+");
+        Long id = Long.valueOf(location.substring(location.lastIndexOf('/') + 1));
+
+        var company = companies.findById(me.id(), id);
+        assertThat(company.name()).isEqualTo(name);     // Leerzeichen am Rand entfernt
+        assertThat(company.website()).isNull();          // leeres Feld -> null, kein Fehler
+
+        assertThat(mvc.get().uri("/companies").with(as(me))).hasStatusOk().bodyText().contains(name, "Leipzig");
+        assertThat(mvc.get().uri("/companies").with(as(newUser()))).hasStatusOk().bodyText().doesNotContain(name);
+
+        assertThat(mvc.post().uri("/companies/{id}", id).with(as(me)).with(csrf())
+                .param("name", name + " neu").param("version", company.version().toString()))
+                .hasStatus3xxRedirection().hasRedirectedUrl("/companies/" + id);
+        assertThat(mvc.get().uri("/companies/{id}", id).with(as(me))).hasStatusOk().bodyText().contains(name + " neu");
+
+        assertThat(mvc.post().uri("/companies/{id}/delete", id).with(as(me)).with(csrf()))
+                .hasStatus3xxRedirection().hasRedirectedUrl("/companies");
+        assertThat(mvc.get().uri("/companies/{id}", id).with(as(me))).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void companies_validationDuplicateNameAndStaleVersion() {
+        var existing = companies.create(me.id(), new CompanyRequest("Doppelt " + UUID.randomUUID(), null, null, null));
+
+        assertThat(mvc.post().uri("/companies").with(as(me)).with(csrf())
+                .param("name", "").param("website", "keine url"))
+                .hasStatusOk().bodyText().contains("Neue Firma", "aria-invalid=\"true\"", "keine url");
+        assertThat(mvc.post().uri("/companies").with(as(me)).with(csrf())
+                .param("name", existing.name().toUpperCase()))
+                .hasStatusOk().bodyText().contains("existiert bereits");
+        assertThat(mvc.post().uri("/companies/{id}", existing.id()).with(as(me)).with(csrf())
+                .param("name", "Egal").param("version", "-1"))
+                .hasStatusOk().bodyText().contains("inzwischen geändert");
+    }
+
+    @Test
+    void companies_withApplications_cannotBeDeleted_andForeignCompaniesAreHidden() {
+        ApplicationResponse app = createApplication(me, "Hängt an der Firma", ApplicationStatus.APPLIED);
+        Long companyId = app.company().id();
+
+        assertThat(mvc.post().uri("/companies/{id}/delete", companyId).with(as(me)).with(csrf()))
+                .hasStatus3xxRedirection().hasRedirectedUrl("/companies/" + companyId)
+                .flash().containsKey("error");
+        assertThat(mvc.get().uri("/companies/{id}", companyId).with(as(me))).hasStatusOk().bodyText()
+                .contains("Hängt an der Firma");
+
+        AppUser stranger = newUser();
+        assertThat(mvc.get().uri("/companies/{id}", companyId).with(as(stranger))).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.post().uri("/companies/{id}/delete", companyId).with(as(stranger)).with(csrf()))
+                .hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void contacts_addValidateAndDelete() {
+        Long companyId = companies.create(me.id(), new CompanyRequest("Kontakt AG " + UUID.randomUUID(), null, null, null)).id();
+
+        assertThat(mvc.post().uri("/companies/{id}/contacts", companyId).with(as(me)).with(csrf())
+                .param("name", "").param("email", "keine-mail").param("phone", "abc"))
+                .hasStatusOk().bodyText().contains("<html", "aria-invalid=\"true\"", "open");
+
+        assertThat(mvc.post().uri("/companies/{id}/contacts", companyId).with(as(me)).with(csrf())
+                .param("name", "Erika Muster").param("role", "Recruiterin").param("email", "erika@example.com")
+                .param("phone", "+49 341 123456"))
+                .hasStatus3xxRedirection().hasRedirectedUrl("/companies/" + companyId + "#contacts");
+        assertThat(mvc.get().uri("/companies/{id}", companyId).with(as(me))).bodyText()
+                .contains("Erika Muster", "Recruiterin", "mailto:erika@example.com");
+
+        var contact = contacts.findAll(me.id(), companyId).getFirst();
+        assertThat(mvc.post().uri("/companies/{c}/contacts/{k}/delete", companyId, contact.id())
+                .with(as(me)).with(csrf()))
+                .hasStatus3xxRedirection();
+        assertThat(contacts.findAll(me.id(), companyId)).isEmpty();
     }
 
     // ------------------------------------------------------------------ Hilfsmethoden

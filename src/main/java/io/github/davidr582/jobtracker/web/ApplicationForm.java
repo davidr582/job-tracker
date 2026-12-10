@@ -47,13 +47,13 @@ public class ApplicationForm {
     }
 
     public CreateApplicationRequest toCreateRequest() {
-        return new CreateApplicationRequest(position, companyId, status, source, blankToNull(jobUrl),
-                appliedOn, blankToNull(notes), tagSet());
+        return new CreateApplicationRequest(position, companyId, status, source, FormText.blankToNull(jobUrl),
+                appliedOn, FormText.blankToNull(notes), tagSet());
     }
 
     public UpdateApplicationRequest toUpdateRequest() {
-        return new UpdateApplicationRequest(position, companyId, source, blankToNull(jobUrl),
-                appliedOn, blankToNull(notes), tagSet(), version);
+        return new UpdateApplicationRequest(position, companyId, source, FormText.blankToNull(jobUrl),
+                appliedOn, FormText.blankToNull(notes), tagSet(), version);
     }
 
     /** "Java, remote,  ,java" -> [Java, remote, java]; doppelte fasst der Service zusammen. */
@@ -68,10 +68,6 @@ public class ApplicationForm {
     }
 
     /** Ein leeres Textfeld kommt als "" an, gemeint ist aber "nichts". */
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
-    }
-
     // --- Getter und Setter: Spring füllt das Formular darüber ---
 
     public String getPosition() { return position; }

@@ -23,8 +23,8 @@ public class InterviewForm {
         return new InterviewRequest(
                 scheduledAt == null ? null : scheduledAt.atZone(zone).toOffsetDateTime(),
                 type,
-                location == null || location.isBlank() ? null : location.strip(),
-                notes == null || notes.isBlank() ? null : notes.strip(),
+                FormText.blankToNull(location),
+                FormText.blankToNull(notes),
                 null);
     }
 
