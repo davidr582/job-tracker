@@ -49,6 +49,17 @@ public class CompanyService {
         return CompanyResponse.from(saved);
     }
 
+    /**
+     * Die Firma mit diesem Namen (Groß-/Kleinschreibung egal), oder eine neue. Für
+     * Vorschläge aus Mails: Dort kennen wir nur den Namen, keine ID.
+     */
+    @Transactional
+    public Company findOrCreate(Long ownerId, String name) {
+        String clean = name.strip();
+        return repository.findByOwnerIdAndNameIgnoreCase(ownerId, clean)
+                .orElseGet(() -> repository.save(new Company(ownerId, clean, null, null)));
+    }
+
     @Transactional
     public CompanyResponse update(Long ownerId, Long id, CompanyRequest request) {
         Company company = getEntity(ownerId, id);

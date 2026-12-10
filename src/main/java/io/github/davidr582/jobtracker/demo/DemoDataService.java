@@ -19,12 +19,16 @@ import io.github.davidr582.jobtracker.contact.ContactRepository;
 import io.github.davidr582.jobtracker.interview.Interview;
 import io.github.davidr582.jobtracker.interview.InterviewRepository;
 import io.github.davidr582.jobtracker.interview.InterviewType;
+import io.github.davidr582.jobtracker.suggestion.MailSuggestion;
+import io.github.davidr582.jobtracker.suggestion.MailSuggestionRepository;
+import io.github.davidr582.jobtracker.suggestion.dto.SuggestionRequest;
 import io.github.davidr582.jobtracker.user.Role;
 import io.github.davidr582.jobtracker.user.UserAccount;
 import io.github.davidr582.jobtracker.user.UserAccountRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
@@ -67,6 +71,7 @@ public class DemoDataService {
     private final ContactRepository contacts;
     private final JobApplicationRepository applications;
     private final InterviewRepository interviews;
+    private final MailSuggestionRepository suggestions;
     private final PasswordEncoder passwordEncoder;
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -74,13 +79,15 @@ public class DemoDataService {
     public DemoDataService(@Value("${jobtracker.demo.email}") String email, UserAccountRepository users,
                            CompanyRepository companies, ContactRepository contacts,
                            JobApplicationRepository applications, InterviewRepository interviews,
-                           PasswordEncoder passwordEncoder, JdbcClient jdbc, Clock clock) {
+                           MailSuggestionRepository suggestions, PasswordEncoder passwordEncoder,
+                           JdbcClient jdbc, Clock clock) {
         this.email = email;
         this.users = users;
         this.companies = companies;
         this.contacts = contacts;
         this.applications = applications;
         this.interviews = interviews;
+        this.suggestions = suggestions;
         this.passwordEncoder = passwordEncoder;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -103,6 +110,7 @@ public class DemoDataService {
         jdbc.sql("DELETE FROM company WHERE owner_id = ?").param(owner).update();
         // Tokens kann man im Demo-Konto zwar nicht anlegen; sicher ist sicher.
         jdbc.sql("DELETE FROM api_token WHERE owner_id = ?").param(owner).update();
+        jdbc.sql("DELETE FROM mail_suggestion WHERE owner_id = ?").param(owner).update();
 
         createSampleData(owner, LocalDate.now(clock.withZone(ZONE)));
         log.info("Demo-Konto zurückgesetzt ({} Bewerbungen gelöscht, Beispieldaten neu angelegt)", deleted);
@@ -189,6 +197,32 @@ public class DemoDataService {
                         "Live-Coding: REST-API mit Tests"),
                 new Interview(backend, at(today.minusDays(58), 15), InterviewType.TECHNICAL, null,
                         "Coding-Challenge besprochen")));
+
+        // Drei offene Vorschläge "aus Mails", damit die Seite "Aus Mails" etwas zeigt:
+        // eine Einladung und eine Absage zu bestehenden Bewerbungen, dazu eine neue Bewerbung.
+        suggestions.saveAll(List.of(
+                suggestion(owner, "demo-mail-1", today.minusDays(2), 10, "Eingangsbestätigung Ihrer Bewerbung",
+                        "Alsterwerk Consulting GmbH", "Java Backend Developer (Junior)", APPLIED, null, null,
+                        ApplicationSource.JOB_BOARD, "Automatische Eingangsbestätigung über das Bewerberportal."),
+                suggestion(owner, "demo-mail-2", today.minusDays(1), 9, "Einladung zum Vorstellungsgespräch",
+                        "Bergwerk Digital", "Softwareentwickler Java", INTERVIEW, at(today.plusDays(6), 11),
+                        InterviewType.VIDEO, null,
+                        "Einladung zum Video-Interview mit Tobias Huber, 45 Minuten über Teams."),
+                suggestion(owner, "demo-mail-3", today.minusDays(1), 16, "Ihre Bewerbung bei Spreewerk Mobility",
+                        "Spreewerk Mobility", "Junior Software Engineer", REJECTED, null, null, null,
+                        "Absage nach Sichtung der Unterlagen, das Profil wird für spätere Stellen vorgemerkt.")));
+    }
+
+    private static MailSuggestion suggestion(Long owner, String mailId, LocalDate received, int hour, String subject,
+                                             String company, String position, ApplicationStatus status,
+                                             Instant interviewAt, InterviewType interviewType,
+                                             ApplicationSource source, String summary) {
+        return new MailSuggestion(owner, new SuggestionRequest(mailId, offset(at(received, hour)), subject, null,
+                company, position, status, null, offset(interviewAt), interviewType, source, null, summary));
+    }
+
+    private static OffsetDateTime offset(Instant instant) {
+        return instant == null ? null : instant.atZone(ZONE).toOffsetDateTime();
     }
 
     private Company company(Long owner, String name, String website, String location) {

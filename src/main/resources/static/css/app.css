@@ -91,3 +91,12 @@ table.numbers td:not(:first-child), table.numbers th:not(:first-child) { text-al
 .copy-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 .copy-row code { word-break: break-all; padding: 0.5rem 0.75rem; flex: 1 1 20rem; }
 fieldset label code { margin-left: 0.25rem; }
+
+/* Aus Mails */
+.badge { display: inline-block; min-width: 1.4em; margin-left: 0.3rem; padding: 0 0.4em; border-radius: 1em;
+         background: var(--pico-primary-background); color: var(--pico-primary-inverse);
+         font-size: 0.75rem; font-weight: 600; line-height: 1.4em; text-align: center; }
+.suggestion header { margin-bottom: 0.75rem; }
+.suggestion-head { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; flex-wrap: wrap; }
+.facts { padding-left: 1.2rem; margin-bottom: 1rem; }
+.facts li { margin-bottom: 0.2rem; }

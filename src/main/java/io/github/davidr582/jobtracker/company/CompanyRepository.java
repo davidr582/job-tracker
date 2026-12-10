@@ -24,6 +24,8 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
 
     boolean existsByOwnerIdAndNameIgnoreCase(Long ownerId, String name);
 
+    Optional<Company> findByOwnerIdAndNameIgnoreCase(Long ownerId, String name);
+
     boolean existsByOwnerIdAndNameIgnoreCaseAndIdNot(Long ownerId, String name, Long id);
 
     List<Company> findAllByOwnerIdOrderByNameAsc(Long ownerId);

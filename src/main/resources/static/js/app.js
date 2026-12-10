@@ -51,3 +51,13 @@ document.addEventListener("click", async (event) => {
         button.textContent = "Markiert – Strg+C";
     }
 });
+
+// Seite "Aus Mails": Das Feld "Position" braucht man nur für eine neue Bewerbung.
+// Ändert sich die Auswahl, wird es passend ein- oder ausgeblendet.
+document.addEventListener("change", (event) => {
+    const select = event.target.closest("[data-target-select]");
+    const field = select?.form.querySelector("[data-new-only]");
+    if (field) {
+        field.hidden = select.value !== "new";
+    }
+});

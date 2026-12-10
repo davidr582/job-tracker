@@ -12,6 +12,8 @@ import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
 import io.github.davidr582.jobtracker.company.CompanyService;
 import io.github.davidr582.jobtracker.company.dto.CompanyRequest;
 import io.github.davidr582.jobtracker.stats.StatsService;
+import io.github.davidr582.jobtracker.suggestion.SuggestionService;
+import io.github.davidr582.jobtracker.suggestion.SuggestionService.PendingSuggestion;
 import io.github.davidr582.jobtracker.user.UserAccountRepository;
 import java.time.LocalDate;
 import java.util.List;
@@ -54,6 +56,8 @@ class DemoIntegrationTest {
     JobApplicationService applications;
     @Autowired
     StatsService stats;
+    @Autowired
+    SuggestionService suggestions;
 
     @Test
     void startup_fillsDemoAccountWithDatesRelativeToToday() {
@@ -75,6 +79,16 @@ class DemoIntegrationTest {
         var numbers = stats.stats(demoId, 12);
         assertThat(numbers.sentApplications()).isEqualTo(10);
         assertThat(numbers.averageDaysToFirstResponse()).isNotNull();
+
+        // Drei Vorschläge "aus Mails": die Einladung passt zur Bergwerk-Bewerbung, die
+        // Eingangsbestätigung gehört zu einer Firma, die es noch nicht gibt
+        List<PendingSuggestion> pending = suggestions.pending(demoId);
+        assertThat(pending).hasSize(3);
+        PendingSuggestion invitation = pending.stream()
+                .filter(p -> p.suggestion().getStatus() == ApplicationStatus.INTERVIEW).findFirst().orElseThrow();
+        assertThat(invitation.matches().getFirst().position()).isEqualTo("Softwareentwickler Java");
+        assertThat(invitation.defaultTarget()).isEqualTo(invitation.matches().getFirst().applicationId());
+        assertThat(pending).filteredOn(p -> p.defaultTarget() == null).hasSize(1);
     }
 
     @Test
