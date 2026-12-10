@@ -297,6 +297,55 @@ class JobTrackerIntegrationTest {
         assertThat(get(base)).hasStatus(HttpStatus.NOT_FOUND);
     }
 
+    // ------------------------------------------------------------------ Kontakte
+
+    @Test
+    void contacts_crudValidationIsolation_andDeletedWithTheirCompany() throws Exception {
+        long companyId = idOf(send("POST", "/api/companies", """
+                {"name": "Kontakt GmbH"}
+                """), HttpStatus.CREATED);
+        String base = "/api/companies/" + companyId + "/contacts";
+
+        long erika = idOf(send("POST", base, """
+                {"name": "Erika Muster", "role": "Recruiterin", "email": "erika@example.com", "phone": "+49 341 123456"}
+                """), HttpStatus.CREATED);
+        idOf(send("POST", base, """
+                {"name": "Anton Beispiel", "role": "Teamlead"}
+                """), HttpStatus.CREATED);
+        assertThat(get(base)).hasStatusOk().bodyJson()
+                .extractingPath("$[*].name").asArray().containsExactly("Anton Beispiel", "Erika Muster");
+
+        assertThat(send("PUT", base + "/" + erika, """
+                {"name": "Erika Muster", "role": "Head of HR", "version": 0}
+                """)).hasStatusOk().bodyJson()
+                .hasPathSatisfying("$.role", r -> assertThat(r).asString().isEqualTo("Head of HR"))
+                .hasPathSatisfying("$.email", e -> assertThat(e).isNull());
+
+        // Ungültig: kaputte E-Mail und Buchstaben in der Telefonnummer → 2 Feldfehler
+        assertThat(send("POST", base, """
+                {"name": "X", "email": "keine-mail", "phone": "ruf mich an"}
+                """)).hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.errors").asArray().hasSize(2);
+
+        // Fremder Nutzer
+        String owner = bearer;
+        bearer = registerAndLogin(uniqueEmail());
+        assertThat(get(base)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(get(base + "/" + erika)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(send("PUT", base + "/" + erika, """
+                {"name": "Gekapert"}
+                """)).hasStatus(HttpStatus.NOT_FOUND);
+        bearer = owner;
+
+        assertThat(delete(base + "/" + erika)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(get(base + "/" + erika)).hasStatus(HttpStatus.NOT_FOUND);
+
+        // Eine Firma mit Kontakten (aber ohne Bewerbungen) darf gelöscht werden,
+        // ihre Kontakte verschwinden mit (ON DELETE CASCADE)
+        assertThat(delete("/api/companies/" + companyId)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(get(base)).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
     // ------------------------------------------------------------------ Anmeldung
 
     @Test
@@ -555,6 +604,8 @@ class JobTrackerIntegrationTest {
                         "/api/companies",
                         "/api/companies/{id}",
                         "/api/companies/{companyId}/applications",
+                        "/api/companies/{companyId}/contacts",
+                        "/api/companies/{companyId}/contacts/{id}",
                         "/api/tags"));
     }
 
