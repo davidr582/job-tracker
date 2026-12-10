@@ -193,6 +193,52 @@ class JobTrackerIntegrationTest {
                 """)).hasStatusOk().bodyJson().extractingPath("$.version").isEqualTo(1);
     }
 
+    @Test
+    void sourceAndTags_canBeSetFilteredAndCounted() throws Exception {
+        long companyId = idOf(send("POST", "/api/companies", """
+                {"name": "Tag GmbH"}
+                """), HttpStatus.CREATED);
+        long remoteJob = idOf(send("POST", "/api/applications", """
+                {"position": "Remote Dev", "companyId": %d, "source": "LINKEDIN", "tags": [" Remote ", "Java"]}
+                """.formatted(companyId)), HttpStatus.CREATED);
+        idOf(send("POST", "/api/applications", """
+                {"position": "Büro Dev", "companyId": %d, "source": "REFERRAL", "tags": ["java"]}
+                """.formatted(companyId)), HttpStatus.CREATED);
+
+        assertThat(get("/api/applications/" + remoteJob)).hasStatusOk().bodyJson()
+                .hasPathSatisfying("$.source", s -> assertThat(s).asString().isEqualTo("LINKEDIN"))
+                .hasPathSatisfying("$.tags", tags -> assertThat(tags).asArray().containsExactly("java", "remote"));
+
+        assertThat(get("/api/applications?tag=REMOTE")).hasStatusOk().bodyJson()
+                .extractingPath("$.content[*].position").asArray().containsExactly("Remote Dev");
+        assertThat(get("/api/applications?source=REFERRAL")).hasStatusOk().bodyJson()
+                .extractingPath("$.content[*].position").asArray().containsExactly("Büro Dev");
+
+        assertThat(get("/api/tags")).hasStatusOk().bodyJson()
+                .hasPathSatisfying("$[0].name", n -> assertThat(n).asString().isEqualTo("java"))
+                .hasPathSatisfying("$[0].count", c -> assertThat(c).asNumber().isEqualTo(2))
+                .hasPathSatisfying("$[1].name", n -> assertThat(n).asString().isEqualTo("remote"));
+
+        // PUT ersetzt die Tags komplett
+        assertThat(send("PUT", "/api/applications/" + remoteJob, """
+                {"position": "Remote Dev", "companyId": %d, "tags": ["kotlin"]}
+                """.formatted(companyId))).hasStatusOk().bodyJson()
+                .hasPathSatisfying("$.tags", tags -> assertThat(tags).asArray().containsExactly("kotlin"))
+                .hasPathSatisfying("$.source", s -> assertThat(s).isNull());
+
+        // Ungültig: leeres Tag, unbekannte Quelle
+        assertThat(send("POST", "/api/applications", """
+                {"position": "X", "companyId": %d, "tags": [" "]}
+                """.formatted(companyId))).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(send("POST", "/api/applications", """
+                {"position": "X", "companyId": %d, "source": "BRIEFTAUBE"}
+                """.formatted(companyId))).hasStatus(HttpStatus.BAD_REQUEST);
+
+        // Ein anderer Nutzer sieht keine fremden Tags
+        bearer = registerAndLogin(uniqueEmail());
+        assertThat(get("/api/tags")).hasStatusOk().bodyJson().extractingPath("$").asArray().isEmpty();
+    }
+
     // ------------------------------------------------------------------ Anmeldung
 
     @Test
@@ -448,7 +494,8 @@ class JobTrackerIntegrationTest {
                         "/api/auth/register",
                         "/api/companies",
                         "/api/companies/{id}",
-                        "/api/companies/{companyId}/applications"));
+                        "/api/companies/{companyId}/applications",
+                        "/api/tags"));
     }
 
     @Test

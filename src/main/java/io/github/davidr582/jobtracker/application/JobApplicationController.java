@@ -75,9 +75,13 @@ public class JobApplicationController {
             @RequestParam(required = false) LocalDate appliedFrom,
             @Parameter(description = "Beworben bis (einschließlich), Format JJJJ-MM-TT")
             @RequestParam(required = false) LocalDate appliedTo,
+            @Parameter(description = "Nur Bewerbungen aus dieser Quelle")
+            @RequestParam(required = false) ApplicationSource source,
+            @Parameter(description = "Nur Bewerbungen mit diesem Tag, z. B. remote")
+            @RequestParam(required = false) String tag,
             @ParameterObject
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        ApplicationFilter filter = new ApplicationFilter(status, companyId, appliedFrom, appliedTo);
+        ApplicationFilter filter = new ApplicationFilter(status, companyId, appliedFrom, appliedTo, source, tag);
         return new PagedModel<>(service.findAll(userId, filter, pageable));
     }
 

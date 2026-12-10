@@ -1,8 +1,10 @@
 package io.github.davidr582.jobtracker.application.dto;
 
+import io.github.davidr582.jobtracker.application.ApplicationSource;
 import io.github.davidr582.jobtracker.application.ApplicationStatus;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * Das, was die API über eine Bewerbung zurückgibt.
@@ -15,9 +17,11 @@ public record ApplicationResponse(
         String position,
         CompanySummary company,
         ApplicationStatus status,
+        ApplicationSource source,
         String jobUrl,
         LocalDate appliedOn,
         String notes,
+        List<String> tags,
         Instant createdAt,
         Instant updatedAt,
         Long version

@@ -6,6 +6,7 @@ import static io.github.davidr582.jobtracker.application.JobApplicationSpecifica
 import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
 import io.github.davidr582.jobtracker.application.dto.CreateApplicationRequest;
 import io.github.davidr582.jobtracker.application.dto.StatusChangeResponse;
+import io.github.davidr582.jobtracker.application.dto.TagCountResponse;
 import io.github.davidr582.jobtracker.application.dto.UpdateApplicationRequest;
 import io.github.davidr582.jobtracker.common.ResourceNotFoundException;
 import io.github.davidr582.jobtracker.company.Company;
@@ -102,6 +103,12 @@ public class JobApplicationService {
     public List<StatusChangeResponse> history(Long ownerId, Long id) {
         return getOrThrow(ownerId, id).getStatusChanges().stream()
                 .map(StatusChangeResponse::from)
+                .toList();
+    }
+
+    public List<TagCountResponse> tags(Long ownerId) {
+        return repository.countTagsByOwner(ownerId).stream()
+                .map(usage -> new TagCountResponse(usage.getName(), usage.getCount()))
                 .toList();
     }
 

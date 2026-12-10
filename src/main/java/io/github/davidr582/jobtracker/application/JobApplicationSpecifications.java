@@ -43,6 +43,14 @@ final class JobApplicationSpecifications {
             if (filter.appliedTo() != null) {
                 conditions.add(cb.lessThanOrEqualTo(root.get("appliedOn"), filter.appliedTo()));
             }
+            if (filter.source() != null) {
+                conditions.add(cb.equal(root.get("source"), filter.source()));
+            }
+            if (filter.tag() != null && !filter.tag().isBlank()) {
+                // "? MEMBER OF a.tags" wird zu einer Unterabfrage. Anders als ein JOIN
+                // kann das keine Bewerbung doppelt liefern.
+                conditions.add(cb.isMember(JobApplication.normalizeTag(filter.tag()), root.get("tags")));
+            }
             // Alle Bedingungen mit UND verknüpfen. Keine Bedingung = alle Zeilen.
             return cb.and(conditions.toArray(Predicate[]::new));
         };

@@ -52,7 +52,7 @@ class JobApplicationControllerTest {
 
     private static ApplicationResponse sampleResponse(long id, ApplicationStatus status) {
         return new ApplicationResponse(id, "Java Developer", new CompanySummary(1L, "ACME GmbH"), status,
-                null, LocalDate.of(2026, 12, 1), null, Instant.parse("2026-12-01T10:00:00Z"),
+                null, null, LocalDate.of(2026, 12, 1), null, List.of(), Instant.parse("2026-12-01T10:00:00Z"),
                 Instant.parse("2026-12-01T10:00:00Z"), 0L);
     }
 
@@ -72,7 +72,7 @@ class JobApplicationControllerTest {
                 .hasPathSatisfying("$.company.name", name -> assertThat(name).asString().isEqualTo("ACME GmbH"))
                 .hasPathSatisfying("$.appliedOn", date -> assertThat(date).asString().isEqualTo("2026-12-01"));
 
-        verify(service).create(USER_ID, new CreateApplicationRequest("Java Developer", 1L, null, null, null, null));
+        verify(service).create(USER_ID, new CreateApplicationRequest("Java Developer", 1L, null, null, null, null, null, null));
     }
 
     @Test
