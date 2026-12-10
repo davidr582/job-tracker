@@ -1,0 +1,14 @@
+# Zeilenenden einheitlich regeln.
+# Windows beendet Zeilen mit CRLF (\r\n), Linux und macOS mit LF (\n).
+# Im Repo speichern wir alles mit LF. So sieht jeder Entwickler und die
+# CI-Pipeline (Linux) dieselben Dateien.
+* text=auto eol=lf
+
+# Windows-Skripte brauchen CRLF, sonst funktionieren sie unter Windows nicht richtig.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binärdateien nie verändern
+*.jar binary
+*.png binary
+*.jpg binary
