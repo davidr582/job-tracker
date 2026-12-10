@@ -1,6 +1,10 @@
 package io.github.davidr582.jobtracker.application;
 
 import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -16,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
  * "application". So zeigen die Abhängigkeiten nur in eine Richtung
  * (application → company), und das Firmen-Paket muss nichts von Bewerbungen wissen.
  */
+@Tag(name = "Firmen")
 @RestController
 public class CompanyApplicationsController {
 
@@ -25,10 +30,13 @@ public class CompanyApplicationsController {
         this.service = service;
     }
 
+    @Operation(summary = "Bewerbungen einer Firma auflisten")
+    @ApiResponse(responseCode = "200", description = "Gefunden (Liste kann leer sein)")
+    @ApiResponse(responseCode = "404", description = "Firma existiert nicht")
     @GetMapping("/api/companies/{companyId}/applications")
     public PagedModel<ApplicationResponse> findByCompany(
             @PathVariable Long companyId,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return new PagedModel<>(service.findByCompany(companyId, pageable));
     }
 }

@@ -57,15 +57,15 @@ Fertig, wenn: alle CRUD-Endpunkte funktionieren, ungültige Eingaben 400 und unb
 
 ## Etappe 3: Tests, CI & API-Doku
 
-- [ ] Unit-Tests Statuslogik (JUnit 5, AssertJ, parametrisiert)
-- [ ] Service-Tests mit Mockito
-- [ ] Controller-Tests mit `@WebMvcTest` und MockMvc
-- [ ] Repository-Tests mit `@DataJpaTest` und Testcontainers
-- [ ] Integrationstest mit `@SpringBootTest`
-- [ ] JaCoCo, Ziel > 80 % in der Geschäftslogik
-- [ ] GitHub Actions: `mvn verify` bei Push und PR, Build-Badge in README
-- [ ] springdoc-openapi / Swagger-UI
-- [ ] Branch Protection: roter Test blockiert Merge
+- [x] Unit-Tests Statuslogik (JUnit 5, AssertJ, parametrisiert)
+- [x] Service-Tests mit Mockito
+- [x] Controller-Tests mit `@WebMvcTest` und MockMvc
+- [x] Repository-Tests mit `@DataJpaTest` und Testcontainers
+- [x] Integrationstest mit `@SpringBootTest`
+- [x] JaCoCo, Ziel > 80 % in der Geschäftslogik
+- [x] GitHub Actions: `mvn verify` bei Push und PR, Build-Badge in README
+- [x] springdoc-openapi / Swagger-UI
+- [x] Branch Protection: roter Test blockiert Merge
 
 ## Etappe 4: Benutzer & Sicherheit
 

@@ -4,9 +4,14 @@ import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
 import io.github.davidr582.jobtracker.application.dto.ChangeStatusRequest;
 import io.github.davidr582.jobtracker.application.dto.CreateApplicationRequest;
 import io.github.davidr582.jobtracker.application.dto.UpdateApplicationRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.time.LocalDate;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -36,6 +41,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  * DELETE /api/applications/{id}         Bewerbung löschen         204 / 404
  * </pre>
  */
+@Tag(name = "Bewerbungen", description = "Bewerbungen anlegen, filtern, ändern und den Status wechseln")
 @RestController
 @RequestMapping("/api/applications")
 public class JobApplicationController {
@@ -52,22 +58,39 @@ public class JobApplicationController {
      * <p>Rückgabe als {@link PagedModel}: ein stabiles JSON-Format mit "content"
      * (die Einträge) und "page" (Seitennummer, Größe, Gesamtanzahl).
      */
+    @Operation(summary = "Bewerbungen auflisten",
+            description = "Optional gefiltert, seitenweise und sortierbar (z. B. sort=appliedOn,desc). "
+                    + "Standard: neueste zuerst, 20 pro Seite, höchstens 100.")
     @GetMapping
     public PagedModel<ApplicationResponse> findAll(
+            @Parameter(description = "Nur Bewerbungen mit diesem Status")
             @RequestParam(required = false) ApplicationStatus status,
+            @Parameter(description = "Nur Bewerbungen dieser Firma")
             @RequestParam(required = false) Long companyId,
+            @Parameter(description = "Beworben ab (einschließlich), Format JJJJ-MM-TT")
             @RequestParam(required = false) LocalDate appliedFrom,
+            @Parameter(description = "Beworben bis (einschließlich), Format JJJJ-MM-TT")
             @RequestParam(required = false) LocalDate appliedTo,
+            @ParameterObject
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         ApplicationFilter filter = new ApplicationFilter(status, companyId, appliedFrom, appliedTo);
         return new PagedModel<>(service.findAll(filter, pageable));
     }
 
+    @Operation(summary = "Eine Bewerbung lesen")
+    @ApiResponse(responseCode = "200", description = "Gefunden")
+    @ApiResponse(responseCode = "404", description = "Bewerbung existiert nicht")
     @GetMapping("/{id}")
     public ApplicationResponse findById(@PathVariable Long id) {
         return service.findById(id);
     }
 
+    @Operation(summary = "Bewerbung anlegen",
+            description = "Ohne Status wird WISHLIST verwendet. Die Antwort enthält einen "
+                    + "Location-Header mit der URL der neuen Bewerbung.")
+    @ApiResponse(responseCode = "201", description = "Angelegt")
+    @ApiResponse(responseCode = "400", description = "Ungültige Eingabe, Details im Feld errors")
+    @ApiResponse(responseCode = "404", description = "Firma existiert nicht")
     @PostMapping
     public ResponseEntity<ApplicationResponse> create(@Valid @RequestBody CreateApplicationRequest request) {
         ApplicationResponse created = service.create(request);
@@ -78,6 +101,8 @@ public class JobApplicationController {
         return ResponseEntity.created(location).body(created);
     }
 
+    @Operation(summary = "Bewerbung ersetzen",
+            description = "Ersetzt alle Felder außer dem Status. Fehlende Felder werden geleert.")
     @PutMapping("/{id}")
     public ApplicationResponse update(@PathVariable Long id,
                                       @Valid @RequestBody UpdateApplicationRequest request) {
@@ -89,12 +114,20 @@ public class JobApplicationController {
      * einen eigenen Endpunkt, weil für ihn besondere Regeln gelten (409 bei
      * verbotenen Übergängen).
      */
+    @Operation(summary = "Status wechseln",
+            description = "Nur erlaubte Übergänge, z. B. APPLIED → INTERVIEW. "
+                    + "WISHLIST → APPLIED setzt appliedOn auf heute, falls leer.")
+    @ApiResponse(responseCode = "200", description = "Status gewechselt (oder unverändert)")
+    @ApiResponse(responseCode = "409", description = "Übergang nicht erlaubt, erlaubte Ziele in allowedStatuses")
     @PatchMapping("/{id}/status")
     public ApplicationResponse changeStatus(@PathVariable Long id,
                                             @Valid @RequestBody ChangeStatusRequest request) {
         return service.changeStatus(id, request.status());
     }
 
+    @Operation(summary = "Bewerbung löschen")
+    @ApiResponse(responseCode = "204", description = "Gelöscht")
+    @ApiResponse(responseCode = "404", description = "Bewerbung existiert nicht")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         service.delete(id);

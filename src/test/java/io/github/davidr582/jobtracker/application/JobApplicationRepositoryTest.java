@@ -1,0 +1,164 @@
+package io.github.davidr582.jobtracker.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.davidr582.jobtracker.TestcontainersConfiguration;
+import io.github.davidr582.jobtracker.company.Company;
+import java.time.LocalDate;
+import java.util.List;
+import org.hibernate.Hibernate;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.test.context.ActiveProfiles;
+
+/**
+ * Repository-Tests: nur die JPA-Schicht, aber gegen ein echtes PostgreSQL.
+ *
+ * <ul>
+ *   <li>{@code @DataJpaTest} startet JPA, Flyway und die Repositories. Jeder Test
+ *       läuft in einer Transaktion, die am Ende zurückgerollt wird. So beginnt
+ *       jeder Test mit einer leeren Datenbank.</li>
+ *   <li>{@code @AutoConfigureTestDatabase(replace = NONE)}: Spring soll die
+ *       Datenbank NICHT durch eine eingebettete ersetzen, sondern unseren
+ *       Container verwenden.</li>
+ *   <li>{@link TestEntityManager} legt Testdaten direkt an, am Repository vorbei.</li>
+ * </ul>
+ */
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import(TestcontainersConfiguration.class)
+@ActiveProfiles("test")
+class JobApplicationRepositoryTest {
+
+    @Autowired
+    private TestEntityManager em;
+
+    @Autowired
+    private JobApplicationRepository repository;
+
+    private Company acme;
+    private Company zeta;
+
+    @BeforeEach
+    void setUp() {
+        acme = em.persist(new Company("ACME GmbH", null, null));
+        zeta = em.persist(new Company("Zeta AG", null, null));
+        persist("Dev 1", acme, ApplicationStatus.APPLIED, LocalDate.of(2026, 11, 1));
+        persist("Dev 2", acme, ApplicationStatus.INTERVIEW, LocalDate.of(2026, 11, 15));
+        persist("Dev 3", zeta, ApplicationStatus.APPLIED, LocalDate.of(2026, 11, 30));
+        persist("Dev 4", zeta, ApplicationStatus.WISHLIST, null);
+        // flush: alles in die Datenbank schreiben. clear: den Cache von Hibernate leeren,
+        // damit die Tests wirklich aus der Datenbank lesen und nicht aus dem Speicher.
+        em.flush();
+        em.clear();
+    }
+
+    private void persist(String position, Company company, ApplicationStatus status, LocalDate appliedOn) {
+        em.persist(new JobApplication(position, company, status, null, appliedOn, null));
+    }
+
+    private List<String> positions(ApplicationFilter filter) {
+        return repository.findAll(JobApplicationSpecifications.matching(filter), Sort.by("position")).stream()
+                .map(JobApplication::getPosition)
+                .toList();
+    }
+
+    @Test
+    void filter_none_returnsAll() {
+        assertThat(positions(new ApplicationFilter(null, null, null, null)))
+                .containsExactly("Dev 1", "Dev 2", "Dev 3", "Dev 4");
+    }
+
+    @Test
+    void filter_byStatus() {
+        assertThat(positions(new ApplicationFilter(ApplicationStatus.APPLIED, null, null, null)))
+                .containsExactly("Dev 1", "Dev 3");
+    }
+
+    @Test
+    void filter_byCompany() {
+        assertThat(positions(ApplicationFilter.forCompany(zeta.getId())))
+                .containsExactly("Dev 3", "Dev 4");
+    }
+
+    @Test
+    void filter_byDateRange_includesBothBoundaries() {
+        assertThat(positions(new ApplicationFilter(null, null, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 15))))
+                .containsExactly("Dev 1", "Dev 2");
+    }
+
+    @Test
+    void filter_byDateRange_excludesApplicationsWithoutDate() {
+        assertThat(positions(new ApplicationFilter(null, null, LocalDate.of(2000, 1, 1), null)))
+                .doesNotContain("Dev 4");
+    }
+
+    @Test
+    void filter_combined_allConditionsMustMatch() {
+        assertThat(positions(new ApplicationFilter(ApplicationStatus.APPLIED, acme.getId(), null, null)))
+                .containsExactly("Dev 1");
+    }
+
+    @Test
+    void findAll_withPaging_returnsPageAndTotals() {
+        Page<JobApplication> page = repository.findAll(
+                JobApplicationSpecifications.matching(new ApplicationFilter(null, null, null, null)),
+                PageRequest.of(1, 3, Sort.by("position")));
+
+        assertThat(page.getContent()).extracting(JobApplication::getPosition).containsExactly("Dev 4");
+        assertThat(page.getTotalElements()).isEqualTo(4);
+        assertThat(page.getTotalPages()).isEqualTo(2);
+    }
+
+    @Test
+    void findAll_sortByCompanyName() {
+        Page<JobApplication> page = repository.findAll(
+                JobApplicationSpecifications.matching(new ApplicationFilter(null, null, null, null)),
+                PageRequest.of(0, 10, Sort.by(Sort.Order.desc("company.name"), Sort.Order.asc("position"))));
+
+        assertThat(page.getContent()).extracting(JobApplication::getPosition)
+                .containsExactly("Dev 3", "Dev 4", "Dev 1", "Dev 2");
+    }
+
+    /**
+     * Prüft das @EntityGraph: Die Firma muss schon geladen sein, ohne dass eine
+     * weitere Abfrage nötig ist. Hibernate.isInitialized() ist false, solange eine
+     * LAZY-Beziehung nur ein Platzhalter ("Proxy") ist.
+     */
+    @Test
+    void findAll_loadsCompanyEagerlyViaEntityGraph() {
+        Page<JobApplication> page = repository.findAll(
+                JobApplicationSpecifications.matching(new ApplicationFilter(null, null, null, null)),
+                PageRequest.of(0, 10));
+
+        assertThat(page.getContent()).allSatisfy(application ->
+                assertThat(Hibernate.isInitialized(application.getCompany())).isTrue());
+    }
+
+    @Test
+    void findById_loadsCompanyEagerlyViaEntityGraph() {
+        Long id = repository.findAll().getFirst().getId();
+        em.clear();
+
+        JobApplication application = repository.findById(id).orElseThrow();
+
+        assertThat(Hibernate.isInitialized(application.getCompany())).isTrue();
+    }
+
+    @Test
+    void auditFields_areSetOnInsert() {
+        JobApplication saved = repository.saveAndFlush(
+                new JobApplication("Neu", acme, ApplicationStatus.WISHLIST, null, null, null));
+
+        assertThat(saved.getCreatedAt()).isNotNull();
+        assertThat(saved.getUpdatedAt()).isNotNull();
+    }
+}

@@ -1,0 +1,98 @@
+package io.github.davidr582.jobtracker.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.github.davidr582.jobtracker.company.Company;
+import java.time.LocalDate;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Unit-Tests für JobApplication.changeStatus(): die Regeln am Objekt selbst.
+ *
+ * <p>Aufbau jedes Tests nach dem Muster "Given / When / Then"
+ * (Ausgangslage / Aktion / Prüfung). So bleiben Tests gleichförmig und lesbar.
+ */
+class JobApplicationTest {
+
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 10);
+    private static final Company COMPANY = new Company("ACME GmbH", null, null);
+
+    private static JobApplication applicationWith(ApplicationStatus status, LocalDate appliedOn) {
+        return new JobApplication("Java Developer", COMPANY, status, null, appliedOn, null);
+    }
+
+    @Test
+    void changeStatus_allowedTransition_changesStatus() {
+        // Given
+        JobApplication application = applicationWith(ApplicationStatus.APPLIED, TODAY.minusDays(5));
+        // When
+        application.changeStatus(ApplicationStatus.INTERVIEW, TODAY);
+        // Then
+        assertThat(application.getStatus()).isEqualTo(ApplicationStatus.INTERVIEW);
+    }
+
+    @Test
+    void changeStatus_forbiddenTransition_throwsAndKeepsStatus() {
+        JobApplication application = applicationWith(ApplicationStatus.REJECTED, TODAY.minusDays(5));
+
+        assertThatThrownBy(() -> application.changeStatus(ApplicationStatus.APPLIED, TODAY))
+                .isInstanceOf(InvalidStatusTransitionException.class)
+                .hasMessage("Statuswechsel von REJECTED nach APPLIED ist nicht erlaubt");
+
+        assertThat(application.getStatus()).isEqualTo(ApplicationStatus.REJECTED);
+    }
+
+    @Test
+    void changeStatus_forbiddenTransition_reportsAllowedTargets() {
+        JobApplication application = applicationWith(ApplicationStatus.WISHLIST, null);
+
+        assertThatThrownBy(() -> application.changeStatus(ApplicationStatus.OFFER, TODAY))
+                .isInstanceOfSatisfying(InvalidStatusTransitionException.class, ex -> {
+                    assertThat(ex.title()).isEqualTo("Statuswechsel nicht erlaubt");
+                    assertThat(ex.details())
+                            .containsEntry("currentStatus", ApplicationStatus.WISHLIST)
+                            .containsEntry("requestedStatus", ApplicationStatus.OFFER)
+                            .containsEntry("allowedStatuses",
+                                    Set.of(ApplicationStatus.APPLIED, ApplicationStatus.WITHDRAWN));
+                });
+    }
+
+    @Test
+    void changeStatus_sameStatus_isNoOp() {
+        JobApplication application = applicationWith(ApplicationStatus.INTERVIEW, TODAY.minusDays(5));
+
+        application.changeStatus(ApplicationStatus.INTERVIEW, TODAY);
+
+        assertThat(application.getStatus()).isEqualTo(ApplicationStatus.INTERVIEW);
+    }
+
+    @Test
+    void changeStatus_fromWishlistToApplied_setsAppliedOnToToday() {
+        JobApplication application = applicationWith(ApplicationStatus.WISHLIST, null);
+
+        application.changeStatus(ApplicationStatus.APPLIED, TODAY);
+
+        assertThat(application.getAppliedOn()).isEqualTo(TODAY);
+    }
+
+    @Test
+    void changeStatus_fromWishlistToApplied_keepsExistingAppliedOn() {
+        LocalDate earlier = TODAY.minusDays(3);
+        JobApplication application = applicationWith(ApplicationStatus.WISHLIST, earlier);
+
+        application.changeStatus(ApplicationStatus.APPLIED, TODAY);
+
+        assertThat(application.getAppliedOn()).isEqualTo(earlier);
+    }
+
+    @Test
+    void changeStatus_otherTransitions_doNotTouchAppliedOn() {
+        JobApplication application = applicationWith(ApplicationStatus.WISHLIST, null);
+
+        application.changeStatus(ApplicationStatus.WITHDRAWN, TODAY);
+
+        assertThat(application.getAppliedOn()).isNull();
+    }
+}
