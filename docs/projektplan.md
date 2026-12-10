@@ -13,8 +13,9 @@ Ab Etappe 4 kann das Projekt in Bewerbungen genannt werden.
 | 5 | Domäne erweitern & Statistik | 2 Wochen | Historie, Interviews, Kontakte, Statistiken |
 | 6 | Docker & Deployment | 1–2 Wochen | Läuft live im Internet |
 | 7 | Frontend | 2 Wochen | Bedienbare Web-Oberfläche |
-| 8 | Wow-Features | 2 Wochen | Erinnerungen, KI-Import von Stellenanzeigen |
+| 8 | Automatik: API-Tokens & Vorschläge aus Mails | 2 Wochen | Agent trägt Bewerbungen aus Mails ein, Mensch bestätigt |
 | 9 | Feinschliff & Präsentation | 1 Woche | Portfolio-reif |
+| 10 | Optional: weitere Wow-Features | offen | nach Lust und Zeit |
 
 **Arbeitsweise:** Feature-Branches, Merge per Pull Request, Commit-Nachrichten nach
 Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
@@ -100,14 +101,17 @@ Fertig, wenn: alle CRUD-Endpunkte funktionieren, ungültige Eingaben 400 und unb
 - [x] Statistik-Seite mit Chart.js, Styling mit Pico CSS oder Tailwind
 - [x] Demo-Account mit Beispieldaten
 
-## Etappe 8: Wow-Features (1–2 auswählen)
+## Etappe 8: Automatik: API-Tokens & Vorschläge aus Mails
 
-- Erinnerungen per `@Scheduled` und Mail (Mailpit)
-- KI-Import von Stellenanzeigen mit Spring AI
-- Kalender-Export (.ics)
-- Domain Events / Messaging
-- Redis-Caching mit Messung
-- Virtual Threads + Lasttest
+Ziel: Ein Agent liest das Postfach und trägt Bewerbungen und Statuswechsel ein,
+ohne das Passwort zu kennen und ohne etwas ungefragt zu ändern
+(Anleitung: [mail-agent.md](mail-agent.md)).
+
+- [x] Persönliche API-Tokens: eingeschränkte Scopes, Ablaufdatum, widerrufbar,
+      nur als Hash gespeichert, Verwaltung nur in der Weboberfläche
+- [x] `POST /api/suggestions`: Vorschläge einreichen, idempotent über die Mail-ID
+- [x] Seite "Aus Mails": passende Bewerbung vorausgewählt, Übernehmen mit einem Klick,
+      Termine als Interviews, Zähler in der Navigation, Beispiele im Demo-Konto
 
 ## Etappe 9: Feinschliff & Präsentation
 
@@ -115,3 +119,16 @@ Fertig, wenn: alle CRUD-Endpunkte funktionieren, ungültige Eingaben 400 und unb
 - [ ] Warnungen beheben, ggf. SonarCloud/Checkstyle
 - [ ] 2–3 ADRs in `docs/adr/`
 - [ ] Repo anpinnen, Profil-README, optional Blog/LinkedIn-Post
+
+## Etappe 10: Optional: weitere Wow-Features
+
+Keine Pflicht. Jedes Feature ist für sich abgeschlossen, Reihenfolge nach Lust.
+
+- [ ] Agent regelmäßig laufen lassen (z. B. nächtlich per Zeitplan), der die
+      Vorschläge über die API aus Etappe 8 einreicht
+- [ ] Domain Events / Änderungsprotokoll ("Was hat der Agent wann geändert?")
+- [ ] Erinnerungen per `@Scheduled` und Mail (Mailpit), z. B. "seit 14 Tagen keine Antwort"
+- [ ] Kalender-Export (.ics) der Interviews
+- [ ] KI-Import von Stellenanzeigen mit Spring AI
+- [ ] Redis-Caching mit Messung
+- [ ] Virtual Threads + Lasttest

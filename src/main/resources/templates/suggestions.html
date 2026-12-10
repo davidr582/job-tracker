@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Aus Mails')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow-wide">
+    <h1>Aus Mails</h1>
+    <p class="muted">
+        Ein Agent liest dein Postfach und schlägt hier Änderungen vor, z. B. „Absage von Firma X“.
+        Übernommen wird erst, wenn du zustimmst. Einrichten: Token unter
+        <a th:href="@{/settings/tokens}">API-Tokens</a> anlegen, Anleitung in
+        <a href="https://github.com/davidr582/job-tracker/blob/main/docs/mail-agent.md"
+           target="_blank" rel="noopener noreferrer">docs/mail-agent.md</a>.
+    </p>
+
+    <p th:if="${error}" class="notice error" role="alert" th:text="${error}"></p>
+    <p th:if="${success}" class="notice success" role="status">
+        <span th:text="${success}"></span>
+        <a th:if="${successLink}" th:href="@{${successLink}}">Zur Bewerbung</a>
+    </p>
+
+    <p th:if="${pending.isEmpty()}" class="notice">Keine offenen Vorschläge. Alles erledigt.</p>
+
+    <article th:each="p : ${pending}" th:with="s=${p.suggestion()}" class="suggestion"
+             th:id="'suggestion-' + ${s.id}">
+        <header>
+            <div class="suggestion-head">
+                <div>
+                    <strong th:text="${s.companyName}">Firma</strong>
+                    <span th:if="${s.position}" th:text="'· ' + ${s.position}"></span>
+                </div>
+                <mark th:class="'status-' + ${s.status}" th:text="#{status.__${s.status}__}"></mark>
+            </div>
+            <small class="muted">
+                <span th:if="${s.receivedAt}" th:text="${@uiFormat.dateTime(s.receivedAt)}"></span>
+                <span th:if="${s.subject}" th:text="'· ' + ${s.subject}"></span>
+            </small>
+        </header>
+
+        <p th:if="${s.summary}" class="notes" th:text="${s.summary}"></p>
+        <ul class="facts">
+            <li th:if="${s.interviewAt}">
+                Termin: <strong th:text="${@uiFormat.dateTime(s.interviewAt)}"></strong>
+                <span th:if="${s.interviewType}" th:text="'(' + #{interview.__${s.interviewType}__} + ')'"></span>
+            </li>
+            <li th:if="${s.appliedOn}" th:text="'Beworben am ' + ${#temporals.format(s.appliedOn, 'dd.MM.yyyy')}"></li>
+            <li th:if="${s.source}" th:text="'Quelle: ' + #{source.__${s.source}__}"></li>
+            <li th:if="${s.jobUrl}"><a th:href="${s.jobUrl}" target="_blank" rel="noopener noreferrer">Stellenanzeige</a></li>
+            <li th:if="${s.mailUrl}"><a th:href="${s.mailUrl}" target="_blank" rel="noopener noreferrer">Mail öffnen</a></li>
+        </ul>
+
+        <!--
+          EIN Formular mit zwei Knöpfen: "Übernehmen" schickt an /accept, "Verwerfen" dank
+          formaction an /dismiss. Vorausgewählt ist die passendste Bewerbung.
+        -->
+        <form th:action="@{/suggestions/{id}/accept(id=${s.id})}" method="post">
+            <label>Übernehmen in
+                <select name="target" data-target-select>
+                    <optgroup label="Passende Bewerbungen" th:unless="${p.matches().isEmpty()}">
+                        <option th:each="c : ${p.matches()}" th:value="${c.applicationId()}"
+                                th:selected="${c.applicationId() == p.defaultTarget()}"
+                                th:text="${c.position()} + ' – ' + ${c.companyName()} + ' (' + ${#messages.msg('status.' + c.status())} + ')' + (${c.statusApplies()} ? '' : ' – Status bleibt')"></option>
+                    </optgroup>
+                    <option th:value="${newApplication}" th:selected="${p.defaultTarget() == null}">
+                        Neue Bewerbung anlegen
+                    </option>
+                    <optgroup label="Andere Bewerbungen" th:unless="${p.others().isEmpty()}">
+                        <option th:each="c : ${p.others()}" th:value="${c.applicationId()}"
+                                th:text="${c.position()} + ' – ' + ${c.companyName()} + ' (' + ${#messages.msg('status.' + c.status())} + ')' + (${c.statusApplies()} ? '' : ' – Status bleibt')"></option>
+                    </optgroup>
+                </select>
+            </label>
+            <!-- Nur für "Neue Bewerbung" nötig; app.js blendet es je nach Auswahl ein und aus -->
+            <label data-new-only th:hidden="${p.defaultTarget() != null}">Position der neuen Bewerbung
+                <input type="text" name="position" th:value="${s.position}" maxlength="255"
+                       placeholder="z. B. Junior Java Developer">
+            </label>
+            <div class="actions">
+                <button type="submit">Übernehmen</button>
+                <button type="submit" class="secondary outline"
+                        th:formaction="@{/suggestions/{id}/dismiss(id=${s.id})}">Verwerfen</button>
+            </div>
+        </form>
+    </article>
+
+    <section th:unless="${handled.isEmpty()}">
+        <h2>Zuletzt erledigt</h2>
+        <div class="table-scroll">
+            <table>
+                <thead><tr><th>Firma</th><th>Vorschlag</th><th>Ergebnis</th><th>Wann</th></tr></thead>
+                <tbody>
+                <tr th:each="h : ${handled}">
+                    <td th:text="${h.companyName}"></td>
+                    <td th:text="#{status.__${h.status}__}"></td>
+                    <td>
+                        <a th:if="${h.applicationId}" th:href="@{/applications/{id}(id=${h.applicationId})}">Übernommen</a>
+                        <span th:if="${h.state.name() == 'ACCEPTED' and h.applicationId == null}">Übernommen (Bewerbung gelöscht)</span>
+                        <span th:if="${h.state.name() == 'DISMISSED'}" class="muted">Verworfen</span>
+                    </td>
+                    <td th:text="${@uiFormat.dateTime(h.updatedAt)}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

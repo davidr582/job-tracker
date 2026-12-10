@@ -101,6 +101,8 @@ automatisch in Docker startet. Der Abdeckungsbericht liegt danach unter
 | `/applications/{id}` | Bewerbung mit Verlauf und Interviews; anlegen und bearbeiten unter `/applications/new` bzw. `.../edit` |
 | `/companies` | Firmen mit ihren Bewerbungen und Ansprechpartnern |
 | `/stats` | Kennzahlen und Diagramme (pro Woche, pro Status, Erfolg nach Quelle) |
+| `/suggestions` | **Aus Mails**: Vorschläge eines Agenten prüfen und mit einem Klick übernehmen |
+| `/settings/tokens` | Persönliche API-Tokens anlegen und widerrufen |
 
 Die Seiten rendert der Server mit **Thymeleaf**. **htmx** tauscht an einzelnen Stellen
 (Statuswechsel auf dem Board, Interviews) nur einen Ausschnitt der Seite aus, ohne
@@ -109,7 +111,7 @@ eben mit Neuladen der Seite. Styling mit **Pico CSS**, Diagramme mit **Chart.js*
 alle Bibliotheken kommen als WebJars aus dem eigenen Server, nicht von einem CDN.
 
 Sicherheit: Login per Formular mit Session-Cookie und CSRF-Schutz (die API bleibt
-zustandslos mit JWT), eine strenge Content-Security-Policy ohne Inline-Skripte, und
+zustandslos mit JWT oder API-Token), eine strenge Content-Security-Policy ohne Inline-Skripte, und
 dieselben Services wie die API, also auch hier nur die eigenen Daten.
 
 ## API im Überblick
@@ -134,8 +136,16 @@ dieselben Services wie die API, also auch hier nur die eigenen Daten.
 | GET / PUT / DELETE | `/api/companies/{id}/contacts/{contactId}` | Ansprechpartner lesen, ändern, löschen |
 | GET | `/api/tags` | Eigene Tags mit Anzahl |
 | GET | `/api/stats?weeks=12` | Statistik: pro Status, Antwortquote, pro Woche, Tage bis Rückmeldung, Erfolg nach Quelle |
+| POST | `/api/suggestions` | Vorschlag aus einer Mail einreichen (idempotent über `externalId`) |
+| GET | `/api/suggestions`, `/api/suggestions/{id}` | Vorschläge lesen |
 
 Jeder Nutzer sieht nur seine eigenen Firmen und Bewerbungen. Fremde IDs ergeben 404.
+
+**Zwei Ausweise:** Ein JWT aus `/api/auth/login` (gilt eine Stunde, darf alles) oder ein
+persönliches API-Token `jt_...` aus der Weboberfläche. Ein API-Token hat nur Scopes:
+`suggestions:write` erlaubt nur `POST /api/suggestions`, `applications:read` nur das
+Lesen von Bewerbungen und Firmen; alles andere ergibt 403. So kann ein Agent Mails
+auswerten, ohne das Passwort zu kennen: [docs/mail-agent.md](docs/mail-agent.md).
 
 Änderungen sind gegen gleichzeitiges Überschreiben geschützt (Optimistic Locking): Jede Antwort
 enthält eine `version`. Wer sie beim Ändern mitschickt und inzwischen veraltet ist, bekommt 409.
@@ -145,7 +155,7 @@ Erlaubte Statusübergänge: siehe [`ApplicationStatus.java`](src/main/java/io/gi
 ## Tech-Stack
 
 - Java 25 und Spring Boot 4
-- Spring Security (JWT für die API, Formular-Login mit Session für die Weboberfläche, BCrypt)
+- Spring Security (JWT und API-Tokens mit Scopes für die API, Formular-Login mit Session für die Weboberfläche, BCrypt)
 - Thymeleaf, htmx, Pico CSS, Chart.js
 - PostgreSQL und Flyway
 - JUnit 5, Mockito, Testcontainers
@@ -162,5 +172,6 @@ Erlaubte Statusübergänge: siehe [`ApplicationStatus.java`](src/main/java/io/gi
 - [x] Etappe 5: Domäne erweitern & Statistik
 - [x] Etappe 6: Docker & Deployment
 - [x] Etappe 7: Frontend
-- [ ] Etappe 8: Wow-Features
+- [x] Etappe 8: Automatik: API-Tokens & Vorschläge aus Mails
 - [ ] Etappe 9: Feinschliff & Präsentation
+- [ ] Etappe 10 (optional): weitere Wow-Features

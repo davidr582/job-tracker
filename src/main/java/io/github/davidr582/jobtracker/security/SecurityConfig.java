@@ -9,13 +9,20 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import io.github.davidr582.jobtracker.token.ApiTokenAuthenticationProvider;
+import io.github.davidr582.jobtracker.token.ApiTokenScope;
+import io.github.davidr582.jobtracker.token.ApiTokenService;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.BearerTokenAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -37,7 +44,8 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  * <p><b>Zwei Ketten für zwei Arten von Clients:</b>
  * <ul>
  *   <li><b>API</b> ({@code /api/**}, Swagger, Actuator): Programme wie das Frontend
- *       eines anderen Entwicklers oder curl. Ausweis ist ein JWT im Header.
+ *       eines anderen Entwicklers oder curl. Ausweis ist ein JWT oder ein persönliches
+ *       API-Token ({@code jt_...}) im Header.
  *       <i>Stateless</i>: Der Server merkt sich keine Sitzungen, jede Anfrage bringt
  *       ihr Token selbst mit.</li>
  *   <li><b>Weboberfläche</b> (alles andere): Menschen im Browser. Login per Formular,
@@ -57,12 +65,19 @@ public class SecurityConfig {
             "/api/**", "/actuator/**", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**"
     };
 
+    /** Nutzer, die sich mit Passwort angemeldet haben (JWT), haben eine dieser Rollen. */
+    private static final String[] ROLES = {"ROLE_USER", "ROLE_ADMIN"};
+
     @Bean
     @Order(1)
     SecurityFilterChain apiSecurityFilterChain(HttpSecurity http,
+                                            JwtDecoder jwtDecoder,
                                             JwtAuthenticationConverter jwtAuthenticationConverter,
+                                            ApiTokenService apiTokenService,
                                             AuthenticationEntryPoint authenticationEntryPoint,
                                             AccessDeniedHandler accessDeniedHandler) throws Exception {
+        AuthenticationManager bearerTokens = bearerTokenAuthenticationManager(
+                jwtDecoder, jwtAuthenticationConverter, new ApiTokenAuthenticationProvider(apiTokenService));
         http
                 .securityMatcher(API_PATHS)
                 // CSRF-Schutz braucht man gegen Angriffe über Cookies. Wir nutzen keine
@@ -85,17 +100,50 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
                         // Nur für Admins
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        // Alles andere: nur mit gültigem Token
-                        .anyRequest().authenticated())
-                // "Resource Server": Die App akzeptiert JWTs als Ausweis.
+                        // Persönliche API-Tokens haben keine Rolle, nur Scopes. Sie kommen
+                        // NUR an die Endpunkte, die ihr Scope ausdrücklich freigibt:
+                        .requestMatchers(HttpMethod.POST, "/api/suggestions")
+                        .hasAnyAuthority(withRoles(ApiTokenScope.SUGGESTIONS_WRITE))
+                        .requestMatchers(HttpMethod.GET, "/api/applications/**", "/api/companies/**")
+                        .hasAnyAuthority(withRoles(ApiTokenScope.APPLICATIONS_READ))
+                        // Alles andere: nur mit Passwort-Anmeldung (JWT), also mit Rolle.
+                        // Ein API-Token bekommt hier 403, z. B. bei DELETE oder /api/auth/me.
+                        .anyRequest().hasAnyAuthority(ROLES))
+                // "Resource Server": Die App akzeptiert Bearer-Tokens als Ausweis.
+                // Welche Art (JWT oder API-Token), entscheidet der Manager unten.
                 .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
+                        .authenticationManagerResolver(request -> bearerTokens)
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler));
         return http.build();
+    }
+
+    /**
+     * Prüft das Token aus {@code Authorization: Bearer ...}. Beginnt es mit {@code jt_},
+     * ist es ein persönliches API-Token (Datenbank-Abfrage), sonst ein JWT (Signatur
+     * prüfen, keine Datenbank nötig). Ein {@link AuthenticationManager} ist nur eine
+     * Funktion "ungeprüfte Anmeldung rein, geprüfte raus (oder Exception)", darum
+     * reicht hier ein Lambda.
+     */
+    private static AuthenticationManager bearerTokenAuthenticationManager(
+            JwtDecoder jwtDecoder, JwtAuthenticationConverter jwtAuthenticationConverter,
+            ApiTokenAuthenticationProvider apiTokenProvider) {
+        JwtAuthenticationProvider jwtProvider = new JwtAuthenticationProvider(jwtDecoder);
+        jwtProvider.setJwtAuthenticationConverter(jwtAuthenticationConverter);
+        return authentication -> {
+            String token = ((BearerTokenAuthenticationToken) authentication).getToken();
+            return ApiTokenService.isApiToken(token)
+                    ? apiTokenProvider.authenticate(authentication)
+                    : jwtProvider.authenticate(authentication);
+        };
+    }
+
+    /** Die Rollen der Passwort-Anmeldung plus der Scope eines API-Tokens. */
+    private static String[] withRoles(ApiTokenScope scope) {
+        return new String[] {ROLES[0], ROLES[1], scope.authority()};
     }
 
     /**

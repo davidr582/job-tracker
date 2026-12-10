@@ -39,6 +39,11 @@
             <li><a th:href="@{/companies}">Firmen</a></li>
             <li><a th:href="@{/stats}">Statistik</a></li>
             <li>
+                <a th:href="@{/suggestions}">Aus Mails<span th:if="${pendingSuggestions > 0}" class="badge"
+                    th:text="${pendingSuggestions}" th:title="${pendingSuggestions} + ' offene Vorschläge'"></span></a>
+            </li>
+            <li><a th:href="@{/settings/tokens}">API-Tokens</a></li>
+            <li>
                 <!-- Abmelden per POST (mit CSRF-Token), nicht per Link: Sonst könnte eine
                      fremde Seite uns per <img src="/logout"> abmelden. -->
                 <form th:action="@{/logout}" method="post" class="inline">

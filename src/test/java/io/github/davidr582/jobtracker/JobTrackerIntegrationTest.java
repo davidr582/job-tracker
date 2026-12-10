@@ -666,6 +666,8 @@ class JobTrackerIntegrationTest {
                         "/api/companies/{companyId}/contacts",
                         "/api/companies/{companyId}/contacts/{id}",
                         "/api/stats",
+                        "/api/suggestions",
+                        "/api/suggestions/{id}",
                         "/api/tags"));
     }
 
