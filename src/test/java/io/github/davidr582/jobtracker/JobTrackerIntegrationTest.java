@@ -580,6 +580,37 @@ class JobTrackerIntegrationTest {
                 .doesNotHavePath("$[0].passwordHash");
     }
 
+    // ------------------------------------------------------------------ Actuator
+
+    @Test
+    void actuator_healthIsPublicButDetailsAndMetricsOnlyForAdmins() throws Exception {
+        // Ohne Token: nur der Gesamtstatus, keine Einzelheiten
+        assertThat(mvc.get().uri("/actuator/health")).hasStatusOk().bodyJson()
+                .hasPathSatisfying("$.status", s -> assertThat(s).asString().isEqualTo("UP"))
+                .doesNotHavePath("$.components");
+        assertThat(mvc.get().uri("/actuator/health/readiness")).hasStatusOk();
+        assertThat(mvc.get().uri("/actuator/info")).hasStatusOk().bodyJson()
+                .hasPathSatisfying("$.java.version", v -> assertThat(v).asString().startsWith("25"));
+
+        assertThat(mvc.get().uri("/actuator/metrics")).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(get("/actuator/metrics")).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(get("/actuator/prometheus")).hasStatus(HttpStatus.FORBIDDEN);
+
+        String adminEmail = uniqueEmail();
+        users.save(new UserAccount(adminEmail, passwordEncoder.encode("admin1234"), Role.ADMIN));
+        String admin = login(adminEmail, "admin1234");
+
+        assertThat(mvc.get().uri("/actuator/health").header(HttpHeaders.AUTHORIZATION, admin))
+                .hasStatusOk().bodyJson()
+                .hasPathSatisfying("$.components.db.status", s -> assertThat(s).asString().isEqualTo("UP"));
+        assertThat(mvc.get().uri("/actuator/metrics/jvm.memory.used").header(HttpHeaders.AUTHORIZATION, admin))
+                .hasStatusOk();
+        MvcTestResult prometheus = mvc.get().uri("/actuator/prometheus")
+                .header(HttpHeaders.AUTHORIZATION, admin).exchange();
+        assertThat(prometheus).hasStatusOk();
+        assertThat(prometheus.getResponse().getContentAsString()).contains("jvm_memory_used_bytes");
+    }
+
     // ------------------------------------------------------------------ CORS
 
     @Test
