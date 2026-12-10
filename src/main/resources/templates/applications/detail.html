@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${app.position})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container">
+    <p th:if="${error}" class="notice error" role="alert" th:text="${error}"></p>
+
+    <hgroup>
+        <h1 th:text="${app.position}">Position</h1>
+        <p th:text="${app.company.name}">Firma</p>
+    </hgroup>
+
+    <div class="grid detail">
+        <article>
+            <dl>
+                <dt>Status</dt>
+                <dd><mark th:class="'status-' + ${app.status}" th:text="#{status.__${app.status}__}"></mark></dd>
+                <dt>Beworben am</dt>
+                <dd th:text="${app.appliedOn} ? ${#temporals.format(app.appliedOn, 'dd.MM.yyyy')} : '–'"></dd>
+                <dt>Quelle</dt>
+                <dd th:text="${app.source} ? #{source.__${app.source}__} : '–'"></dd>
+                <dt>Stellenanzeige</dt>
+                <!-- rel="noopener noreferrer": Die fremde Seite bekommt keinen Zugriff auf unser Fenster -->
+                <dd><a th:if="${app.jobUrl}" th:href="${app.jobUrl}" th:text="${app.jobUrl}"
+                       target="_blank" rel="noopener noreferrer"></a><span th:unless="${app.jobUrl}">–</span></dd>
+                <dt>Tags</dt>
+                <dd>
+                    <ul class="tags" th:unless="${app.tags.isEmpty()}">
+                        <li th:each="tag : ${app.tags}" th:text="${tag}"></li>
+                    </ul>
+                    <span th:if="${app.tags.isEmpty()}">–</span>
+                </dd>
+            </dl>
+            <!-- th:text maskiert HTML: Eine Notiz mit <script> wird angezeigt, nicht ausgeführt -->
+            <div th:if="${app.notes}" class="notes" th:text="${app.notes}"></div>
+
+            <footer class="actions">
+                <a th:href="@{/applications/{id}/edit(id=${app.id})}" role="button">Bearbeiten</a>
+                <form th:unless="${app.status.isFinal()}" class="inline status-form" method="post"
+                      th:action="@{/applications/{id}/status(id=${app.id})}">
+                    <input type="hidden" name="version" th:value="${app.version}">
+                    <select name="status" aria-label="Neuer Status" required>
+                        <option value="" selected disabled>Status ändern …</option>
+                        <option th:each="next : ${app.status.allowedNextStatuses()}"
+                                th:value="${next}" th:text="#{status.__${next}__}"></option>
+                    </select>
+                    <button type="submit" class="secondary">OK</button>
+                </form>
+                <!-- data-confirm: app.js fragt vor dem Absenden nach -->
+                <form class="inline" method="post" th:action="@{/applications/{id}/delete(id=${app.id})}"
+                      data-confirm="Diese Bewerbung wirklich löschen? Interviews und Verlauf werden mitgelöscht.">
+                    <button type="submit" class="secondary outline danger">Löschen</button>
+                </form>
+            </footer>
+        </article>
+
+        <article>
+            <h2>Verlauf</h2>
+            <p th:if="${history.isEmpty()}" class="muted">Noch keine Statuswechsel.</p>
+            <ol class="history" th:unless="${history.isEmpty()}">
+                <li th:each="change : ${history}">
+                    <span th:text="#{status.__${change.from}__}"></span> →
+                    <strong th:text="#{status.__${change.to}__}"></strong>
+                    <br><small class="muted" th:text="${@uiFormat.dateTime(change.changedAt)}"></small>
+                </li>
+            </ol>
+        </article>
+    </div>
+
+    <!-- Wird nach "Interview hinzufügen/löschen" per htmx allein ersetzt -->
+    <section id="interviews" th:fragment="interviews">
+        <h2>Interviews</h2>
+        <p th:if="${interviews.isEmpty()}" class="muted">Noch keine Interviews eingetragen.</p>
+        <table th:unless="${interviews.isEmpty()}">
+            <thead><tr><th>Termin</th><th>Art</th><th>Ort</th><th>Notizen</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="iv : ${interviews}">
+                <td th:text="${@uiFormat.dateTime(iv.scheduledAt)}"></td>
+                <td th:text="#{interview.__${iv.type}__}"></td>
+                <td th:text="${iv.location} ?: '–'"></td>
+                <td class="notes" th:text="${iv.notes} ?: ''"></td>
+                <td>
+                    <form class="inline" method="post"
+                          th:action="@{/applications/{a}/interviews/{i}/delete(a=${app.id},i=${iv.id})}"
+                          th:hx-post="@{/applications/{a}/interviews/{i}/delete(a=${app.id},i=${iv.id})}"
+                          hx-target="#interviews" hx-swap="outerHTML"
+                          data-confirm="Dieses Interview löschen?">
+                        <button type="submit" class="secondary outline small">Löschen</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+
+        <!-- th:object hier oben, damit "aufgeklappt lassen, wenn Fehler" darauf zugreifen kann -->
+        <details th:object="${interviewForm}" th:open="${#fields.hasAnyErrors()}">
+            <summary role="button" class="secondary outline">Interview hinzufügen</summary>
+            <form method="post" novalidate
+                  th:action="@{/applications/{id}/interviews(id=${app.id})}"
+                  th:hx-post="@{/applications/{id}/interviews(id=${app.id})}"
+                  hx-target="#interviews" hx-swap="outerHTML">
+                <div class="grid">
+                    <label>Termin *
+                        <input type="datetime-local" th:field="*{scheduledAt}"
+                               th:attrappend="aria-invalid=${#fields.hasErrors('scheduledAt')} ? 'true'">
+                        <small class="field-error" th:errors="*{scheduledAt}"></small>
+                    </label>
+                    <label>Art *
+                        <select th:field="*{type}">
+                            <option th:each="t : ${interviewTypes}" th:value="${t}" th:text="#{interview.__${t}__}"></option>
+                        </select>
+                    </label>
+                    <label>Ort / Link
+                        <input type="text" th:field="*{location}">
+                    </label>
+                </div>
+                <label>Notizen
+                    <textarea th:field="*{notes}" rows="2"></textarea>
+                </label>
+                <button type="submit">Hinzufügen</button>
+            </form>
+        </details>
+    </section>
+</main>
+</body>
+</html>

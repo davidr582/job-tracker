@@ -36,3 +36,18 @@ mark { font-size: 0.75rem; }
 .status-ACCEPTED { background: #c8e6c9; }
 .status-REJECTED { background: #ffcdd2; }
 .status-WITHDRAWN { background: #e0e0e0; }
+
+/* ---------- Formulare und Detailseite ---------- */
+.narrow-wide { max-width: 52rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+.actions > *, .actions button { margin-bottom: 0; width: auto; }
+.status-form { display: inline-flex; gap: 0.5rem; }
+.status-form select { margin: 0; width: auto; }
+button.danger { color: #b71c1c; border-color: #b71c1c; }
+.detail { align-items: start; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1rem; }
+dt { color: var(--pico-muted-color); }
+dd { margin: 0; }
+/* Zeilenumbrüche aus der Notiz anzeigen, ohne HTML zu erlauben */
+.notes { white-space: pre-line; }
+.history { padding-left: 1.2rem; }

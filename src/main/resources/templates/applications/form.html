@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${applicationId} ? 'Bewerbung bearbeiten' : 'Neue Bewerbung')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow-wide">
+    <h1 th:text="${applicationId} ? 'Bewerbung bearbeiten' : 'Neue Bewerbung'">Neue Bewerbung</h1>
+
+    <!--
+      Ein Formular für beides: Neu -> POST /applications, Bearbeiten -> POST /applications/{id}.
+      th:object="${form}" + th:field="*{position}" verbindet Eingabefelder mit ApplicationForm.
+    -->
+    <form th:object="${form}" method="post" novalidate
+          th:action="${applicationId} ? @{/applications/{id}(id=${applicationId})} : @{/applications}">
+
+        <!-- Fehler, die zu keinem Feld gehören (z. B. "inzwischen geändert") -->
+        <p th:if="${#fields.hasGlobalErrors()}" class="notice error" role="alert"
+           th:each="err : ${#fields.globalErrors()}" th:text="${err}"></p>
+
+        <input type="hidden" th:field="*{version}">
+
+        <label>Position *
+            <input type="text" th:field="*{position}" required
+                   th:attrappend="aria-invalid=${#fields.hasErrors('position')} ? 'true'">
+            <small class="field-error" th:errors="*{position}"></small>
+        </label>
+
+        <div class="grid">
+            <label>Firma *
+                <select th:field="*{companyId}"
+                        th:attrappend="aria-invalid=${#fields.hasErrors('companyId')} ? 'true'">
+                    <option value="">– bitte wählen –</option>
+                    <option th:each="c : ${companies}" th:value="${c.id}" th:text="${c.name}"></option>
+                </select>
+                <small class="field-error" th:errors="*{companyId}"></small>
+            </label>
+            <label>… oder neue Firma
+                <input type="text" th:field="*{newCompanyName}" placeholder="Name der Firma"
+                       th:attrappend="aria-invalid=${#fields.hasErrors('newCompanyName')} ? 'true'">
+                <small class="field-error" th:errors="*{newCompanyName}"></small>
+            </label>
+        </div>
+
+        <div class="grid">
+            <!-- Den Status wählt man nur beim Anlegen; danach ändert er sich nur über erlaubte Wechsel -->
+            <label th:unless="${applicationId}">Status
+                <select th:field="*{status}">
+                    <option th:each="s : ${statuses}" th:value="${s}" th:text="#{status.__${s}__}"></option>
+                </select>
+            </label>
+            <label>Quelle
+                <select th:field="*{source}">
+                    <option value="">– unbekannt –</option>
+                    <option th:each="s : ${sources}" th:value="${s}" th:text="#{source.__${s}__}"></option>
+                </select>
+            </label>
+            <label>Beworben am
+                <input type="date" th:field="*{appliedOn}"
+                       th:attrappend="aria-invalid=${#fields.hasErrors('appliedOn')} ? 'true'">
+                <small class="field-error" th:errors="*{appliedOn}"></small>
+            </label>
+        </div>
+
+        <label>Link zur Stellenanzeige
+            <input type="url" th:field="*{jobUrl}" placeholder="https://…"
+                   th:attrappend="aria-invalid=${#fields.hasErrors('jobUrl')} ? 'true'">
+            <small class="field-error" th:errors="*{jobUrl}"></small>
+        </label>
+
+        <label>Tags (mit Komma trennen)
+            <input type="text" th:field="*{tags}" placeholder="java, remote, spring"
+                   th:attrappend="aria-invalid=${#fields.hasErrors('tags')} ? 'true'">
+            <small class="field-error" th:errors="*{tags}"></small>
+        </label>
+
+        <label>Notizen
+            <textarea th:field="*{notes}" rows="5"
+                      th:attrappend="aria-invalid=${#fields.hasErrors('notes')} ? 'true'"></textarea>
+            <small class="field-error" th:errors="*{notes}"></small>
+        </label>
+
+        <div class="actions">
+            <button type="submit" th:text="${applicationId} ? 'Speichern' : 'Anlegen'">Anlegen</button>
+            <a th:href="${applicationId} ? @{/applications/{id}(id=${applicationId})} : @{/board}"
+               role="button" class="secondary outline">Abbrechen</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

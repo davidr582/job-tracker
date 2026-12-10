@@ -13,6 +13,7 @@ import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
 import io.github.davidr582.jobtracker.application.dto.CreateApplicationRequest;
 import io.github.davidr582.jobtracker.company.CompanyService;
 import io.github.davidr582.jobtracker.company.dto.CompanyRequest;
+import io.github.davidr582.jobtracker.interview.InterviewService;
 import io.github.davidr582.jobtracker.security.AppUser;
 import io.github.davidr582.jobtracker.security.AppUserDetailsService;
 import io.github.davidr582.jobtracker.user.Role;
@@ -59,6 +60,8 @@ class WebUiIntegrationTest {
     CompanyService companies;
     @Autowired
     JobApplicationService applications;
+    @Autowired
+    InterviewService interviews;
 
     private AppUser me;
 
@@ -173,6 +176,124 @@ class WebUiIntegrationTest {
         assertThat(mvc.post().uri("/board/applications/{id}/status", foreign.id()).with(as(me)).with(csrf())
                 .param("status", "INTERVIEW"))
                 .hasStatus(HttpStatus.NOT_FOUND).bodyText().contains("Nicht gefunden");
+    }
+
+    // ------------------------------------------------------------------ Bewerbungen
+
+    @Test
+    void createApplication_withNewCompany_redirectsToDetailPage() {
+        MvcTestResult result = mvc.post().uri("/applications").with(as(me)).with(csrf())
+                .param("position", "Java Developer")
+                .param("newCompanyName", "Neue Firma " + UUID.randomUUID())
+                .param("status", "APPLIED")
+                .param("source", "LINKEDIN")
+                .param("tags", "Java, remote, ,java")
+                .exchange();
+
+        assertThat(result).hasStatus3xxRedirection();
+        String location = result.getResponse().getRedirectedUrl();
+        assertThat(location).matches("/applications/\\d+");
+        assertThat(mvc.get().uri(location).with(as(me))).hasStatusOk().bodyText()
+                .contains("Java Developer", "LinkedIn", "remote", "Beworben");
+    }
+
+    @Test
+    void createApplication_invalidInput_showsErrorsAndCreatesNoCompany() {
+        String companyName = "Darf nicht entstehen " + UUID.randomUUID();
+        assertThat(mvc.post().uri("/applications").with(as(me)).with(csrf())
+                .param("position", "")
+                .param("newCompanyName", companyName)
+                .param("jobUrl", "kein link")
+                .param("appliedOn", "2099-01-01"))
+                .hasStatusOk().bodyText()
+                .contains("aria-invalid=\"true\"", "kein link");
+        // Die neue Firma wird erst nach erfolgreicher Prüfung angelegt
+        assertThat(companies.findAll(me.id())).extracting(c -> c.name()).doesNotContain(companyName);
+    }
+
+    @Test
+    void createApplication_withoutAnyCompany_showsCompanyError() {
+        assertThat(mvc.post().uri("/applications").with(as(me)).with(csrf()).param("position", "Dev"))
+                .hasStatusOk().bodyText().contains("Neue Bewerbung", "aria-invalid=\"true\"");
+    }
+
+    @Test
+    void editApplication_staleVersion_showsConflictMessage() {
+        ApplicationResponse app = createApplication(me, "Alt", ApplicationStatus.APPLIED);
+
+        assertThat(mvc.post().uri("/applications/{id}", app.id()).with(as(me)).with(csrf())
+                .param("position", "Neu").param("companyId", app.company().id().toString())
+                .param("version", "-1"))
+                .hasStatusOk().bodyText().contains("inzwischen geändert");
+
+        assertThat(mvc.post().uri("/applications/{id}", app.id()).with(as(me)).with(csrf())
+                .param("position", "Neu").param("companyId", app.company().id().toString())
+                .param("version", app.version().toString()))
+                .hasStatus3xxRedirection().hasRedirectedUrl("/applications/" + app.id());
+        assertThat(applications.findById(me.id(), app.id()).position()).isEqualTo("Neu");
+    }
+
+    @Test
+    void detailPage_escapesHtmlInNotes_andHidesForeignApplications() {
+        Long companyId = companies.create(me.id(), new CompanyRequest("XSS GmbH " + UUID.randomUUID(), null, null, null)).id();
+        ApplicationResponse app = applications.create(me.id(), new CreateApplicationRequest(
+                "Pos", companyId, null, null, null, null, "<script>alert(1)</script>", Set.of()));
+
+        assertThat(mvc.get().uri("/applications/{id}", app.id()).with(as(me))).hasStatusOk().bodyText()
+                .contains("&lt;script&gt;alert(1)&lt;/script&gt;")
+                .doesNotContain("<script>alert(1)</script>");
+        assertThat(mvc.get().uri("/applications/{id}", app.id()).with(as(newUser())))
+                .hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void detailPage_statusChangeAndDelete() {
+        ApplicationResponse app = createApplication(me, "Löschkandidat", ApplicationStatus.APPLIED);
+
+        assertThat(mvc.post().uri("/applications/{id}/status", app.id()).with(as(me)).with(csrf())
+                .param("status", "INTERVIEW"))
+                .hasStatus3xxRedirection().hasRedirectedUrl("/applications/" + app.id());
+        assertThat(mvc.get().uri("/applications/{id}", app.id()).with(as(me))).bodyText()
+                .contains("Beworben", "Interview");   // Verlauf: Beworben -> Interview
+
+        assertThat(mvc.post().uri("/applications/{id}/delete", app.id()).with(as(me)).with(csrf()))
+                .hasStatus3xxRedirection().hasRedirectedUrl("/board");
+        assertThat(mvc.get().uri("/applications/{id}", app.id()).with(as(me))).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void interviews_addViaHtmx_validate_andDelete() throws Exception {
+        ApplicationResponse app = createApplication(me, "Mit Interview", ApplicationStatus.INTERVIEW);
+
+        // ohne Termin: Fehler im Fragment, Formular bleibt aufgeklappt
+        assertThat(mvc.post().uri("/applications/{id}/interviews", app.id()).with(as(me)).with(csrf())
+                .header("HX-Request", "true").param("type", "VIDEO"))
+                .hasStatusOk().bodyText().startsWith("<section id=\"interviews\"").contains("open");
+
+        // 15.12.2026 10:00 deutsche Zeit (Winterzeit, UTC+1)
+        assertThat(mvc.post().uri("/applications/{id}/interviews", app.id()).with(as(me)).with(csrf())
+                .header("HX-Request", "true")
+                .param("scheduledAt", "2026-12-15T10:00").param("type", "ON_SITE").param("location", "Leipzig"))
+                .hasStatusOk().bodyText().contains("15.12.2026, 10:00 Uhr", "Vor Ort", "Leipzig");
+
+        var interview = interviews.findAll(me.id(), app.id()).getFirst();
+        assertThat(interview.scheduledAt()).isEqualTo(java.time.Instant.parse("2026-12-15T09:00:00Z"));
+
+        assertThat(mvc.post().uri("/applications/{a}/interviews/{i}/delete", app.id(), interview.id())
+                .with(as(me)).with(csrf()).header("HX-Request", "true"))
+                .hasStatusOk().bodyText().contains("Noch keine Interviews");
+    }
+
+    @Test
+    void interviews_withoutJavaScript_redirectOrShowFullPage() {
+        ApplicationResponse app = createApplication(me, "Ohne JS", ApplicationStatus.INTERVIEW);
+
+        assertThat(mvc.post().uri("/applications/{id}/interviews", app.id()).with(as(me)).with(csrf())
+                .param("scheduledAt", "2026-12-15T10:00").param("type", "PHONE"))
+                .hasStatus3xxRedirection().hasRedirectedUrl("/applications/" + app.id());
+        assertThat(mvc.post().uri("/applications/{id}/interviews", app.id()).with(as(me)).with(csrf())
+                .param("type", "PHONE"))
+                .hasStatusOk().bodyText().contains("<html", "aria-invalid=\"true\"");
     }
 
     // ------------------------------------------------------------------ Hilfsmethoden
