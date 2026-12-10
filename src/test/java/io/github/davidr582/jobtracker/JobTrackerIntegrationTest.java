@@ -127,6 +127,28 @@ class JobTrackerIntegrationTest {
                 .bodyJson().extractingPath("$.detail").isEqualTo("Unbekanntes Feld: 'gibtsNicht'");
     }
 
+    @Test
+    void openApiDocumentation_listsAllEndpoints() {
+        assertThat(mvc.get().uri("/v3/api-docs"))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$.info.title", t -> assertThat(t).asString().isEqualTo("Job-Tracker API"))
+                .hasPathSatisfying("$.paths", paths -> assertThat(paths).asMap().containsOnlyKeys(
+                        "/api/applications",
+                        "/api/applications/{id}",
+                        "/api/applications/{id}/status",
+                        "/api/companies",
+                        "/api/companies/{id}",
+                        "/api/companies/{companyId}/applications"));
+    }
+
+    @Test
+    void swaggerUi_isReachable() {
+        // /swagger-ui.html leitet auf die eigentliche Seite weiter
+        assertThat(mvc.get().uri("/swagger-ui.html")).hasStatus3xxRedirection();
+        assertThat(mvc.get().uri("/swagger-ui/index.html")).hasStatusOk();
+    }
+
     private MvcTestResult send(String method, String uri, String json) {
         var request = switch (method) {
             case "POST" -> mvc.post();
