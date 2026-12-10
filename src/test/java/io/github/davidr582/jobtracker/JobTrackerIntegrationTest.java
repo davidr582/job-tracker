@@ -346,6 +346,50 @@ class JobTrackerIntegrationTest {
         assertThat(get(base)).hasStatus(HttpStatus.NOT_FOUND);
     }
 
+    // ------------------------------------------------------------------ Statistik
+
+    @Test
+    void stats_reflectOwnApplicationsOnly() throws Exception {
+        long companyId = idOf(send("POST", "/api/companies", """
+                {"name": "Statistik GmbH"}
+                """), HttpStatus.CREATED);
+        // Heute (feste Uhr) ist Donnerstag, der 10.12.2026
+        long withResponse = idOf(send("POST", "/api/applications", """
+                {"position": "A", "companyId": %d, "source": "LINKEDIN", "appliedOn": "2026-12-03"}
+                """.formatted(companyId)), HttpStatus.CREATED);
+        idOf(send("POST", "/api/applications", """
+                {"position": "B", "companyId": %d, "status": "APPLIED", "appliedOn": "2026-12-08"}
+                """.formatted(companyId)), HttpStatus.CREATED);
+        idOf(send("POST", "/api/applications", """
+                {"position": "C", "companyId": %d}
+                """.formatted(companyId)), HttpStatus.CREATED);
+        // A: Merkliste → beworben (Datum bleibt 03.12.) → heute Interview = 7 Tage bis zur Rückmeldung
+        assertThat(changeStatus(withResponse, "APPLIED")).hasStatusOk();
+        assertThat(changeStatus(withResponse, "INTERVIEW")).hasStatusOk();
+
+        assertThat(get("/api/stats?weeks=2")).hasStatusOk().bodyJson()
+                .hasPathSatisfying("$.totalApplications", v -> assertThat(v).asNumber().isEqualTo(3))
+                .hasPathSatisfying("$.byStatus.WISHLIST", v -> assertThat(v).asNumber().isEqualTo(1))
+                .hasPathSatisfying("$.byStatus.OFFER", v -> assertThat(v).asNumber().isEqualTo(0))
+                .hasPathSatisfying("$.sentApplications", v -> assertThat(v).asNumber().isEqualTo(2))
+                .hasPathSatisfying("$.responseRate", v -> assertThat(v).asNumber().isEqualTo(0.5))
+                .hasPathSatisfying("$.averageDaysToFirstResponse", v -> assertThat(v).asNumber().isEqualTo(7.0))
+                .hasPathSatisfying("$.applicationsPerWeek[*].weekStart",
+                        v -> assertThat(v).asArray().containsExactly("2026-11-30", "2026-12-07"))
+                .hasPathSatisfying("$.applicationsPerWeek[*].count", v -> assertThat(v).asArray().containsExactly(1, 1))
+                .hasPathSatisfying("$.bySource[*].source", v -> assertThat(v).asArray().containsExactly("LINKEDIN", null));
+
+        assertThat(get("/api/stats?weeks=0")).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(get("/api/stats?weeks=53")).hasStatus(HttpStatus.BAD_REQUEST);
+
+        // Ein anderer Nutzer sieht nur seine eigenen (keine) Zahlen
+        bearer = registerAndLogin(uniqueEmail());
+        assertThat(get("/api/stats")).hasStatusOk().bodyJson()
+                .hasPathSatisfying("$.totalApplications", v -> assertThat(v).asNumber().isEqualTo(0))
+                .hasPathSatisfying("$.responseRate", v -> assertThat(v).isNull())
+                .hasPathSatisfying("$.applicationsPerWeek", v -> assertThat(v).asArray().hasSize(12));
+    }
+
     // ------------------------------------------------------------------ Anmeldung
 
     @Test
@@ -606,6 +650,7 @@ class JobTrackerIntegrationTest {
                         "/api/companies/{companyId}/applications",
                         "/api/companies/{companyId}/contacts",
                         "/api/companies/{companyId}/contacts/{id}",
+                        "/api/stats",
                         "/api/tags"));
     }
 
