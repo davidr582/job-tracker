@@ -5,7 +5,7 @@
 Eine REST-API (später mit Web-Oberfläche) zum Verwalten der eigenen Bewerbungen,
 gebaut mit Java und Spring Boot.
 
-> 🚧 Projekt im Aufbau – aktuell: **Etappe 4 (Benutzer & Sicherheit)**
+> 🚧 Projekt im Aufbau – aktuell: **Etappe 5 (Domäne erweitern & Statistik)**
 
 ## Lokal starten
 
@@ -60,7 +60,7 @@ automatisch in Docker startet. Der Abdeckungsbericht liegt danach unter
 | Unit | JUnit 5, AssertJ | Statusregeln (alle 64 Übergänge), Entity-Logik |
 | Service | Mockito | Geschäftslogik ohne Datenbank |
 | Web | `@WebMvcTest`, MockMvcTester, spring-security-test | Statuscodes, JSON, Validierung, Fehlerformat |
-| Datenbank | `@DataJpaTest`, Testcontainers | Filter-Abfragen, Constraints, N+1-Schutz |
+| Datenbank | `@DataJpaTest`, Testcontainers | Filter-Abfragen, Constraints, N+1-Schutz (gezählte SQL-Statements), Statistik-Abfragen, Optimistic Locking |
 | Integration | `@SpringBootTest` | kompletter Ablauf mit echten JWTs, 401/403, CORS, zwei Nutzer ohne gegenseitigen Zugriff |
 
 ## API im Überblick
@@ -71,15 +71,25 @@ automatisch in Docker startet. Der Abdeckungsbericht liegt danach unter
 | POST | `/api/auth/login` | Einloggen, liefert JWT (ohne Token) |
 | GET | `/api/auth/me` | Eigenes Konto |
 | GET | `/api/admin/users` | Alle Konten (nur ADMIN) |
-| GET | `/api/applications` | Liste mit Filtern (`status`, `companyId`, `appliedFrom`, `appliedTo`) und Paging (`page`, `size`, `sort`) |
+| GET | `/api/applications` | Liste mit Filtern (`status`, `companyId`, `appliedFrom`, `appliedTo`, `source`, `tag`) und Paging (`page`, `size`, `sort`) |
 | GET / PUT / DELETE | `/api/applications/{id}` | Bewerbung lesen, ersetzen, löschen |
 | POST | `/api/applications` | Bewerbung anlegen |
 | PATCH | `/api/applications/{id}/status` | Status wechseln (verbotene Übergänge → 409) |
+| GET | `/api/applications/{id}/history` | Statusverlauf |
+| GET / POST | `/api/applications/{id}/interviews` | Interviews einer Bewerbung |
+| GET / PUT / DELETE | `/api/applications/{id}/interviews/{interviewId}` | Interview lesen, ändern, löschen |
 | GET / POST | `/api/companies` | Firmen auflisten, anlegen |
 | GET / PUT / DELETE | `/api/companies/{id}` | Firma lesen, ersetzen, löschen (nur ohne Bewerbungen) |
 | GET | `/api/companies/{id}/applications` | Bewerbungen einer Firma |
+| GET / POST | `/api/companies/{id}/contacts` | Ansprechpartner einer Firma |
+| GET / PUT / DELETE | `/api/companies/{id}/contacts/{contactId}` | Ansprechpartner lesen, ändern, löschen |
+| GET | `/api/tags` | Eigene Tags mit Anzahl |
+| GET | `/api/stats?weeks=12` | Statistik: pro Status, Antwortquote, pro Woche, Tage bis Rückmeldung, Erfolg nach Quelle |
 
 Jeder Nutzer sieht nur seine eigenen Firmen und Bewerbungen. Fremde IDs ergeben 404.
+
+Änderungen sind gegen gleichzeitiges Überschreiben geschützt (Optimistic Locking): Jede Antwort
+enthält eine `version`. Wer sie beim Ändern mitschickt und inzwischen veraltet ist, bekommt 409.
 
 Erlaubte Statusübergänge: siehe [`ApplicationStatus.java`](src/main/java/io/github/davidr582/jobtracker/application/ApplicationStatus.java).
 
@@ -98,7 +108,7 @@ Erlaubte Statusübergänge: siehe [`ApplicationStatus.java`](src/main/java/io/gi
 - [x] Etappe 2: Datenbank & Geschäftslogik
 - [x] Etappe 3: Tests, CI & API-Doku
 - [x] Etappe 4: Benutzer & Sicherheit
-- [ ] Etappe 5: Domäne erweitern & Statistik
+- [x] Etappe 5: Domäne erweitern & Statistik
 - [ ] Etappe 6: Docker & Deployment
 - [ ] Etappe 7: Frontend
 - [ ] Etappe 8: Wow-Features

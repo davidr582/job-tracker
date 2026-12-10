@@ -79,11 +79,11 @@ Fertig, wenn: alle CRUD-Endpunkte funktionieren, ungültige Eingaben 400 und unb
 
 ## Etappe 5: Domäne erweitern & Statistik
 
-- [ ] `StatusChange` (Historie), `Interview`, `Contact`, Tags
-- [ ] `GET /api/stats` (pro Status, Antwortquote, pro Woche, Dauer bis Rückmeldung, Erfolg nach Quelle)
-- [ ] Effiziente Abfragen (JPQL/Native/Projektionen)
-- [ ] Optimistic Locking (`@Version`)
-- [ ] Tests
+- [x] `StatusChange` (Historie), `Interview`, `Contact`, Tags
+- [x] `GET /api/stats` (pro Status, Antwortquote, pro Woche, Dauer bis Rückmeldung, Erfolg nach Quelle)
+- [x] Effiziente Abfragen (JPQL/Native/Projektionen)
+- [x] Optimistic Locking (`@Version`)
+- [x] Tests
 
 ## Etappe 6: Docker & Deployment
 

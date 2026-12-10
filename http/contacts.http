@@ -1,0 +1,48 @@
+### =====================================================================
+### Beispiel-Requests für Ansprechpartner (gehören zu einer Firma)
+###
+### Vorher in auth.http einloggen: Das setzt {{token}}.
+### =====================================================================
+
+@baseUrl = http://localhost:8080/api/companies/1/contacts
+
+### Alle Kontakte der Firma 1 (nach Name sortiert) → 200
+GET {{baseUrl}}
+Authorization: Bearer {{token}}
+
+### Kontakt anlegen → 201 Created
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Erika Muster",
+  "role": "Recruiterin",
+  "email": "erika@example.com",
+  "phone": "+49 341 123456"
+}
+
+> {% client.global.set("contactId", response.body.id); %}
+
+### Kontakt ändern → 200
+PUT {{baseUrl}}/{{contactId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Erika Muster",
+  "role": "Teamleiterin",
+  "email": "erika@example.com",
+  "version": 0
+}
+
+### Kontakt löschen → 204 No Content
+DELETE {{baseUrl}}/{{contactId}}
+Authorization: Bearer {{token}}
+
+### Ungültige E-Mail und Buchstaben in der Telefonnummer → 400
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "X", "email": "keine-mail", "phone": "null-acht-fünfzehn" }

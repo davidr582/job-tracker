@@ -1,0 +1,48 @@
+### =====================================================================
+### Beispiel-Requests für Interviews (gehören zu einer Bewerbung)
+###
+### Vorher in auth.http einloggen: Das setzt {{token}}.
+### =====================================================================
+
+@baseUrl = http://localhost:8080/api/applications/1/interviews
+
+### Alle Interviews der Bewerbung 1 (nach Termin sortiert) → 200
+GET {{baseUrl}}
+Authorization: Bearer {{token}}
+
+### Interview anlegen → 201 Created
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "scheduledAt": "2026-12-15T10:00:00+01:00",
+  "type": "VIDEO",
+  "location": "Teams-Link per Mail",
+  "notes": "Fragen zu Spring Boot vorbereiten"
+}
+
+> {% client.global.set("interviewId", response.body.id); %}
+
+### Interview ändern (version aus der letzten Antwort mitschicken) → 200
+PUT {{baseUrl}}/{{interviewId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "scheduledAt": "2026-12-16T14:00:00+01:00",
+  "type": "ON_SITE",
+  "location": "Leipzig",
+  "version": 0
+}
+
+### Interview löschen → 204 No Content
+DELETE {{baseUrl}}/{{interviewId}}
+Authorization: Bearer {{token}}
+
+### Unbekannter Typ → 400
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "scheduledAt": "2026-12-15T10:00:00+01:00", "type": "TELEPATHIE" }
