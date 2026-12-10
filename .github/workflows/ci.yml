@@ -68,6 +68,12 @@ jobs:
       - name: Code auschecken
         uses: actions/checkout@v7
 
+      # QEMU: emuliert einen ARM-Prozessor, damit wir auch das arm64-Image bauen können
+      # (der Gratis-Server bei Oracle hat ARM). Dank --platform=$BUILDPLATFORM im
+      # Dockerfile läuft nur die kleine zweite Stufe in der Emulation.
+      - name: QEMU einrichten
+        uses: docker/setup-qemu-action@v4
+
       # Buildx: der moderne Docker-Builder, kann den Layer-Cache zwischen Läufen merken
       - name: Docker Buildx einrichten
         uses: docker/setup-buildx-action@v4
@@ -80,7 +86,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Namen für das Image: "latest" und "sha-abc1234" (der Commit).
+      # Namen für das Image: "latest" und "sha-<voller Commit-Hash>".
       # Über den Commit-Tag kann man jederzeit genau eine alte Version wieder starten.
       - name: Image-Namen festlegen
         id: meta
@@ -89,15 +95,81 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
-            type=sha
+            type=sha,format=long
 
       - name: Bauen (und auf main hochladen)
         uses: docker/build-push-action@v7
         with:
           context: .
+          platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name == 'push' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: GIT_REVISION=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Automatisch auf den Server ausrollen. Läuft nur auf main und nur, wenn der Server
+  # eingerichtet ist: Solange die Repository-Variable DEPLOY_HOST fehlt, wird der Job
+  # übersprungen (statt rot zu werden). Einrichtung: docs/deployment.md
+  deploy:
+    name: deploy
+    needs: image
+    if: github.event_name == 'push' && vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Nie zwei Deployments gleichzeitig; ein neueres wartet, bis das ältere fertig ist
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    # "Environment": GitHub zeigt unter Deployments an, welcher Commit gerade live ist
+    environment:
+      name: production
+      url: https://${{ vars.DEPLOY_HOST }}
+    permissions:
+      contents: read
+      packages: read     # damit der Server das Image mit dem GITHUB_TOKEN holen darf
+
+    env:
+      HOST: ${{ vars.DEPLOY_HOST }}
+      IMAGE: ghcr.io/${{ github.repository }}:sha-${{ github.sha }}
+
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v7
+
+      # Der private Schlüssel und der "Fingerabdruck" des Servers kommen aus den
+      # Repository-Secrets. known_hosts verhindert, dass wir uns mit einem
+      # gefälschten Server verbinden (Man-in-the-Middle).
+      - name: SSH einrichten
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      # Konfiguration mitliefern: Änderungen an Compose, Caddy oder Skripten
+      # kommen so mit jedem Deployment auf den Server. Die .env bleibt dort unberührt.
+      - name: Dateien auf den Server kopieren
+        run: scp compose.prod.yaml Caddyfile deploy@"$HOST":/opt/job-tracker/ && scp ops/backup.sh ops/deploy.sh deploy@"$HOST":/opt/job-tracker/ops/
+
+      # Der Server meldet sich mit dem kurzlebigen GITHUB_TOKEN dieses Laufs bei der
+      # Registry an (über stdin, damit das Token in keiner Prozessliste auftaucht),
+      # holt das Image und meldet sich sofort wieder ab.
+      - name: Ausrollen
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | ssh deploy@"$HOST" "
+            docker login ghcr.io -u ${{ github.actor }} --password-stdin > /dev/null || exit 1
+            sh /opt/job-tracker/ops/deploy.sh $IMAGE; rc=\$?
+            docker logout ghcr.io > /dev/null
+            exit \$rc"
+
+      # Von außen prüfen: Läuft jetzt wirklich genau dieser Commit?
+      - name: Prüfen, ob die neue Version live ist
+        run: |
+          for i in $(seq 1 12); do
+            revision=$(curl -fsS "https://$HOST/actuator/info" | jq -r '.app.revision' || true)
+            if [ "$revision" = "${{ github.sha }}" ]; then echo "Live: $revision"; exit 0; fi
+            sleep 5
+          done
+          echo "Erwartet ${{ github.sha }}, live ist: $revision"; exit 1

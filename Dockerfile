@@ -12,7 +12,12 @@
 # =====================================================================
 
 # ---------- Stufe 1: bauen ----------
-FROM eclipse-temurin:25-jdk-alpine AS build
+# Das Image gibt es für zwei Prozessorarten: amd64 (Intel/AMD, z. B. dein PC) und
+# arm64 (z. B. der Oracle-Gratis-Server). "--platform=$BUILDPLATFORM" heißt: Diese
+# Stufe läuft immer auf dem Prozessor des Build-Rechners. Das ist erlaubt, weil ein
+# JAR überall gleich ist (Java-Bytecode). So muss Maven nicht in einer langsamen
+# ARM-Emulation laufen; nur Stufe 2 wird pro Prozessorart gebaut.
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk-alpine AS build
 WORKDIR /workspace
 
 # Zuerst NUR die Build-Beschreibung kopieren und die Bibliotheken laden.
