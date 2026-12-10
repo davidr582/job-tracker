@@ -41,3 +41,6 @@ logs/
 .env
 *.env
 !.env.example
+
+# --- Betrieb: Datenbank-Sicherungen (compose.prod.yaml) ---
+backups/

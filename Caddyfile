@@ -1,0 +1,29 @@
+# Caddy: der "Türsteher" vor der App (Reverse Proxy)
+#
+# - Holt automatisch ein kostenloses HTTPS-Zertifikat von Let's Encrypt für
+#   {$DOMAIN} und erneuert es rechtzeitig. Kein certbot, kein Cronjob.
+# - Leitet http:// automatisch auf https:// um.
+# - Reicht jede Anfrage an die App weiter (app:8080 im internen Docker-Netz).
+#
+# {$DOMAIN} kommt aus der Umgebungsvariable (siehe compose.prod.yaml / .env).
+# Bei DOMAIN=localhost stellt Caddy ein Zertifikat seiner eigenen, lokalen CA aus.
+
+{$DOMAIN} {
+	# Antworten komprimieren (JSON wird deutlich kleiner)
+	encode zstd gzip
+
+	reverse_proxy app:8080
+
+	header {
+		# Browser sollen diese Seite ein Jahr lang nur noch per HTTPS aufrufen
+		Strict-Transport-Security "max-age=31536000"
+		# Keine Software-Version verraten
+		-Server
+	}
+
+	# Zugriffslog als JSON auf die Konsole (docker compose logs caddy)
+	log {
+		output stdout
+		format json
+	}
+}
