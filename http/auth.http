@@ -1,0 +1,71 @@
+### =====================================================================
+### Anmeldung: ZUERST ausführen!
+###
+### Der Login speichert das Token in der globalen Variable {{token}}.
+### applications.http und companies.http schicken es bei jeder Anfrage als
+### "Authorization: Bearer {{token}}" mit. Das Token gilt eine Stunde,
+### danach einfach den Login noch einmal ausführen.
+###
+### Demo-Konten (nur Profil "dev", siehe db/devdata/V2_1__demo_users.sql):
+###   demo@example.com  / demo1234   (USER, besitzt die Demo-Daten)
+###   admin@example.com / admin1234  (ADMIN)
+### =====================================================================
+
+@baseUrl = http://localhost:8080/api
+
+### Als Demo-Nutzer einloggen → 200 mit accessToken
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "demo@example.com", "password": "demo1234" }
+
+> {% client.global.set("token", response.body.accessToken); %}
+
+### Wer bin ich? → 200
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{token}}
+
+### Neues Konto anlegen → 201 (ein zweites Mal → 409)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{ "email": "neu@example.com", "password": "geheim123" }
+
+### Mit dem neuen Konto einloggen: Dieser Nutzer sieht KEINE Demo-Daten
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "neu@example.com", "password": "geheim123" }
+
+> {% client.global.set("token", response.body.accessToken); %}
+
+### Als Admin einloggen und alle Konten auflisten
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@example.com", "password": "admin1234" }
+
+> {% client.global.set("token", response.body.accessToken); %}
+
+### Alle Konten (nur ADMIN, sonst 403) → 200
+GET {{baseUrl}}/admin/users
+Authorization: Bearer {{token}}
+
+### ---------------------------------------------------------------------
+### Fehlerfälle
+### ---------------------------------------------------------------------
+
+### Falsches Passwort → 401 "E-Mail oder Passwort ist falsch."
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "demo@example.com", "password": "falsch" }
+
+### Ohne Token → 401
+GET {{baseUrl}}/applications
+
+### Ungültige Eingaben → 400 mit Feldliste
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{ "email": "keine-email", "password": "kurz" }

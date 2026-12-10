@@ -18,6 +18,16 @@ final class JobApplicationSpecifications {
     private JobApplicationSpecifications() {
     }
 
+    /**
+     * Nur Bewerbungen dieses Nutzers. Wird im Service IMMER mit {@link #matching}
+     * verknüpft: {@code ownedBy(id).and(matching(filter))}. Steht absichtlich nicht im
+     * ApplicationFilter, denn der kommt aus der URL, und dort darf niemand einen
+     * fremden Besitzer eintragen können.
+     */
+    static Specification<JobApplication> ownedBy(Long ownerId) {
+        return (root, query, cb) -> cb.equal(root.get("ownerId"), ownerId);
+    }
+
     static Specification<JobApplication> matching(ApplicationFilter filter) {
         return (root, query, cb) -> {
             List<Predicate> conditions = new ArrayList<>();

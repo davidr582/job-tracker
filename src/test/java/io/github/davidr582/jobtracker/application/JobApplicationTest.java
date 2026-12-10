@@ -17,7 +17,8 @@ import org.junit.jupiter.api.Test;
 class JobApplicationTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 10);
-    private static final Company COMPANY = new Company("ACME GmbH", null, null);
+    private static final long OWNER_ID = 1L;
+    private static final Company COMPANY = new Company(OWNER_ID, "ACME GmbH", null, null);
 
     private static JobApplication applicationWith(ApplicationStatus status, LocalDate appliedOn) {
         return new JobApplication("Java Developer", COMPANY, status, null, appliedOn, null);
@@ -94,5 +95,29 @@ class JobApplicationTest {
         application.changeStatus(ApplicationStatus.WITHDRAWN, TODAY);
 
         assertThat(application.getAppliedOn()).isNull();
+    }
+
+    @Test
+    void newApplication_belongsToOwnerOfItsCompany() {
+        assertThat(applicationWith(ApplicationStatus.WISHLIST, null).getOwnerId()).isEqualTo(OWNER_ID);
+    }
+
+    @Test
+    void setCompany_ofSameOwner_isAllowed() {
+        JobApplication application = applicationWith(ApplicationStatus.WISHLIST, null);
+        Company other = new Company(OWNER_ID, "Zeta AG", null, null);
+
+        application.setCompany(other);
+
+        assertThat(application.getCompany()).isSameAs(other);
+    }
+
+    @Test
+    void setCompany_ofOtherOwner_isRejected() {
+        JobApplication application = applicationWith(ApplicationStatus.WISHLIST, null);
+        Company foreign = new Company(2L, "Fremd GmbH", null, null);
+
+        assertThatThrownBy(() -> application.setCompany(foreign)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(application.getCompany()).isSameAs(COMPANY);
     }
 }

@@ -69,13 +69,13 @@ Fertig, wenn: alle CRUD-Endpunkte funktionieren, ungültige Eingaben 400 und unb
 
 ## Etappe 4: Benutzer & Sicherheit
 
-- [ ] Entity `User` (E-Mail, Passwort-Hash, Rolle) + Migration
-- [ ] `POST /api/auth/register`, `POST /api/auth/login`, BCrypt
-- [ ] Spring Security zustandslos mit JWT (OAuth2 Resource Server)
-- [ ] Daten pro Nutzer, fremde Daten → 404
-- [ ] Rolle ADMIN mit Admin-Endpunkt
-- [ ] CORS
-- [ ] Security-Tests (401 ohne Token, kein Zugriff auf fremde Daten)
+- [x] Entity `User` (E-Mail, Passwort-Hash, Rolle) + Migration
+- [x] `POST /api/auth/register`, `POST /api/auth/login`, BCrypt
+- [x] Spring Security zustandslos mit JWT (OAuth2 Resource Server)
+- [x] Daten pro Nutzer, fremde Daten → 404
+- [x] Rolle ADMIN mit Admin-Endpunkt
+- [x] CORS
+- [x] Security-Tests (401 ohne Token, kein Zugriff auf fremde Daten)
 
 ## Etappe 5: Domäne erweitern & Statistik
 

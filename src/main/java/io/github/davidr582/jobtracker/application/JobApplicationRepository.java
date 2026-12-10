@@ -27,7 +27,7 @@ public interface JobApplicationRepository extends JpaRepository<JobApplication, 
     @EntityGraph(attributePaths = "company")
     Page<JobApplication> findAll(Specification<JobApplication> spec, Pageable pageable);
 
-    @Override
+    /** Eine Bewerbung, aber nur, wenn sie diesem Nutzer gehört. Sonst leer, also 404. */
     @EntityGraph(attributePaths = "company")
-    Optional<JobApplication> findById(Long id);
+    Optional<JobApplication> findByIdAndOwnerId(Long id, Long ownerId);
 }

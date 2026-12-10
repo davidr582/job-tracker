@@ -2,6 +2,7 @@ package io.github.davidr582.jobtracker.company;
 
 import io.github.davidr582.jobtracker.company.dto.CompanyRequest;
 import io.github.davidr582.jobtracker.company.dto.CompanyResponse;
+import io.github.davidr582.jobtracker.security.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -42,24 +43,25 @@ public class CompanyController {
 
     @Operation(summary = "Alle Firmen auflisten", description = "Alphabetisch nach Name sortiert.")
     @GetMapping
-    public List<CompanyResponse> findAll() {
-        return service.findAll();
+    public List<CompanyResponse> findAll(@CurrentUserId Long userId) {
+        return service.findAll(userId);
     }
 
     @Operation(summary = "Eine Firma lesen")
     @ApiResponse(responseCode = "200", description = "Gefunden")
     @ApiResponse(responseCode = "404", description = "Firma existiert nicht")
     @GetMapping("/{id}")
-    public CompanyResponse findById(@PathVariable Long id) {
-        return service.findById(id);
+    public CompanyResponse findById(@CurrentUserId Long userId, @PathVariable Long id) {
+        return service.findById(userId, id);
     }
 
     @Operation(summary = "Firma anlegen")
     @ApiResponse(responseCode = "201", description = "Angelegt")
     @ApiResponse(responseCode = "409", description = "Name existiert bereits (Groß-/Kleinschreibung egal)")
     @PostMapping
-    public ResponseEntity<CompanyResponse> create(@Valid @RequestBody CompanyRequest request) {
-        CompanyResponse created = service.create(request);
+    public ResponseEntity<CompanyResponse> create(@CurrentUserId Long userId,
+                                                  @Valid @RequestBody CompanyRequest request) {
+        CompanyResponse created = service.create(userId, request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(created.id())
@@ -71,16 +73,17 @@ public class CompanyController {
     @ApiResponse(responseCode = "200", description = "Geändert")
     @ApiResponse(responseCode = "409", description = "Name gehört bereits einer anderen Firma")
     @PutMapping("/{id}")
-    public CompanyResponse update(@PathVariable Long id, @Valid @RequestBody CompanyRequest request) {
-        return service.update(id, request);
+    public CompanyResponse update(@CurrentUserId Long userId, @PathVariable Long id,
+                                  @Valid @RequestBody CompanyRequest request) {
+        return service.update(userId, id, request);
     }
 
     @Operation(summary = "Firma löschen", description = "Nur möglich, wenn keine Bewerbungen mehr auf sie zeigen.")
     @ApiResponse(responseCode = "204", description = "Gelöscht")
     @ApiResponse(responseCode = "409", description = "Firma hat noch Bewerbungen")
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        service.delete(id);
+    public ResponseEntity<Void> delete(@CurrentUserId Long userId, @PathVariable Long id) {
+        service.delete(userId, id);
         return ResponseEntity.noContent().build();
     }
 }

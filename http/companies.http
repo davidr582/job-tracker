@@ -1,14 +1,18 @@
 ### =====================================================================
 ### Beispiel-Requests für die Firmen-API
+###
+### Vorher in auth.http einloggen: Das setzt {{token}}.
 ### =====================================================================
 
 @baseUrl = http://localhost:8080/api/companies
 
 ### Alle Firmen (nach Name sortiert) → 200
 GET {{baseUrl}}
+Authorization: Bearer {{token}}
 
 ### Firma anlegen → 201 Created
 POST {{baseUrl}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -21,9 +25,11 @@ Content-Type: application/json
 
 ### Eine Firma → 200
 GET {{baseUrl}}/{{companyId}}
+Authorization: Bearer {{token}}
 
 ### Firma ersetzen → 200
 PUT {{baseUrl}}/{{companyId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -34,9 +40,11 @@ Content-Type: application/json
 
 ### Bewerbungen einer Firma (mit Paging) → 200
 GET {{baseUrl}}/1/applications?size=5
+Authorization: Bearer {{token}}
 
 ### Firma löschen (nur ohne Bewerbungen) → 204
 DELETE {{baseUrl}}/{{companyId}}
+Authorization: Bearer {{token}}
 
 ### ---------------------------------------------------------------------
 ### Fehlerfälle
@@ -44,12 +52,15 @@ DELETE {{baseUrl}}/{{companyId}}
 
 ### Name existiert schon (Groß-/Kleinschreibung egal) → 409
 POST {{baseUrl}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "name": "NORDLICHT SOFTWARE GMBH" }
 
 ### Firma mit Bewerbungen löschen → 409
 DELETE {{baseUrl}}/1
+Authorization: Bearer {{token}}
 
 ### Unbekannte Firma → 404
 GET {{baseUrl}}/999999/applications
+Authorization: Bearer {{token}}

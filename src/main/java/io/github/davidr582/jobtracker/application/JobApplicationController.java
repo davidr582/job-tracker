@@ -4,6 +4,7 @@ import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
 import io.github.davidr582.jobtracker.application.dto.ChangeStatusRequest;
 import io.github.davidr582.jobtracker.application.dto.CreateApplicationRequest;
 import io.github.davidr582.jobtracker.application.dto.UpdateApplicationRequest;
+import io.github.davidr582.jobtracker.security.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -63,6 +64,7 @@ public class JobApplicationController {
                     + "Standard: neueste zuerst, 20 pro Seite, höchstens 100.")
     @GetMapping
     public PagedModel<ApplicationResponse> findAll(
+            @CurrentUserId Long userId,
             @Parameter(description = "Nur Bewerbungen mit diesem Status")
             @RequestParam(required = false) ApplicationStatus status,
             @Parameter(description = "Nur Bewerbungen dieser Firma")
@@ -74,15 +76,15 @@ public class JobApplicationController {
             @ParameterObject
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         ApplicationFilter filter = new ApplicationFilter(status, companyId, appliedFrom, appliedTo);
-        return new PagedModel<>(service.findAll(filter, pageable));
+        return new PagedModel<>(service.findAll(userId, filter, pageable));
     }
 
     @Operation(summary = "Eine Bewerbung lesen")
     @ApiResponse(responseCode = "200", description = "Gefunden")
     @ApiResponse(responseCode = "404", description = "Bewerbung existiert nicht")
     @GetMapping("/{id}")
-    public ApplicationResponse findById(@PathVariable Long id) {
-        return service.findById(id);
+    public ApplicationResponse findById(@CurrentUserId Long userId, @PathVariable Long id) {
+        return service.findById(userId, id);
     }
 
     @Operation(summary = "Bewerbung anlegen",
@@ -92,8 +94,9 @@ public class JobApplicationController {
     @ApiResponse(responseCode = "400", description = "Ungültige Eingabe, Details im Feld errors")
     @ApiResponse(responseCode = "404", description = "Firma existiert nicht")
     @PostMapping
-    public ResponseEntity<ApplicationResponse> create(@Valid @RequestBody CreateApplicationRequest request) {
-        ApplicationResponse created = service.create(request);
+    public ResponseEntity<ApplicationResponse> create(@CurrentUserId Long userId,
+                                                      @Valid @RequestBody CreateApplicationRequest request) {
+        ApplicationResponse created = service.create(userId, request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(created.id())
@@ -104,9 +107,9 @@ public class JobApplicationController {
     @Operation(summary = "Bewerbung ersetzen",
             description = "Ersetzt alle Felder außer dem Status. Fehlende Felder werden geleert.")
     @PutMapping("/{id}")
-    public ApplicationResponse update(@PathVariable Long id,
+    public ApplicationResponse update(@CurrentUserId Long userId, @PathVariable Long id,
                                       @Valid @RequestBody UpdateApplicationRequest request) {
-        return service.update(id, request);
+        return service.update(userId, id, request);
     }
 
     /**
@@ -120,17 +123,17 @@ public class JobApplicationController {
     @ApiResponse(responseCode = "200", description = "Status gewechselt (oder unverändert)")
     @ApiResponse(responseCode = "409", description = "Übergang nicht erlaubt, erlaubte Ziele in allowedStatuses")
     @PatchMapping("/{id}/status")
-    public ApplicationResponse changeStatus(@PathVariable Long id,
+    public ApplicationResponse changeStatus(@CurrentUserId Long userId, @PathVariable Long id,
                                             @Valid @RequestBody ChangeStatusRequest request) {
-        return service.changeStatus(id, request.status());
+        return service.changeStatus(userId, id, request.status());
     }
 
     @Operation(summary = "Bewerbung löschen")
     @ApiResponse(responseCode = "204", description = "Gelöscht")
     @ApiResponse(responseCode = "404", description = "Bewerbung existiert nicht")
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        service.delete(id);
+    public ResponseEntity<Void> delete(@CurrentUserId Long userId, @PathVariable Long id) {
+        service.delete(userId, id);
         return ResponseEntity.noContent().build();
     }
 }

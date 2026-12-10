@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.davidr582.jobtracker.TestcontainersConfiguration;
 import io.github.davidr582.jobtracker.company.Company;
+import io.github.davidr582.jobtracker.user.Role;
+import io.github.davidr582.jobtracker.user.UserAccount;
 import java.time.LocalDate;
 import java.util.List;
 import org.hibernate.Hibernate;
@@ -17,6 +19,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
@@ -44,17 +47,25 @@ class JobApplicationRepositoryTest {
     @Autowired
     private JobApplicationRepository repository;
 
+    private Long anna;
+    private Long ben;
     private Company acme;
     private Company zeta;
 
     @BeforeEach
     void setUp() {
-        acme = em.persist(new Company("ACME GmbH", null, null));
-        zeta = em.persist(new Company("Zeta AG", null, null));
+        // Zwei Nutzer. Die Tests arbeiten als Anna, Ben hat eine eigene Bewerbung,
+        // die in keinem von Annas Ergebnissen auftauchen darf.
+        anna = em.persist(new UserAccount("anna@example.com", "hash", Role.USER)).getId();
+        ben = em.persist(new UserAccount("ben@example.com", "hash", Role.USER)).getId();
+        acme = em.persist(new Company(anna, "ACME GmbH", null, null));
+        zeta = em.persist(new Company(anna, "Zeta AG", null, null));
+        Company bensCompany = em.persist(new Company(ben, "ACME GmbH", null, null));
         persist("Dev 1", acme, ApplicationStatus.APPLIED, LocalDate.of(2026, 11, 1));
         persist("Dev 2", acme, ApplicationStatus.INTERVIEW, LocalDate.of(2026, 11, 15));
         persist("Dev 3", zeta, ApplicationStatus.APPLIED, LocalDate.of(2026, 11, 30));
         persist("Dev 4", zeta, ApplicationStatus.WISHLIST, null);
+        persist("Fremd", bensCompany, ApplicationStatus.APPLIED, LocalDate.of(2026, 11, 1));
         // flush: alles in die Datenbank schreiben. clear: den Cache von Hibernate leeren,
         // damit die Tests wirklich aus der Datenbank lesen und nicht aus dem Speicher.
         em.flush();
@@ -66,13 +77,18 @@ class JobApplicationRepositoryTest {
     }
 
     private List<String> positions(ApplicationFilter filter) {
-        return repository.findAll(JobApplicationSpecifications.matching(filter), Sort.by("position")).stream()
+        return repository.findAll(annas(filter), Sort.by("position")).stream()
                 .map(JobApplication::getPosition)
                 .toList();
     }
 
+    /** So kombiniert auch der Service: immer erst auf den Besitzer einschränken. */
+    private Specification<JobApplication> annas(ApplicationFilter filter) {
+        return JobApplicationSpecifications.ownedBy(anna).and(JobApplicationSpecifications.matching(filter));
+    }
+
     @Test
-    void filter_none_returnsAll() {
+    void ownedBy_withoutFilter_returnsOnlyOwnApplications() {
         assertThat(positions(new ApplicationFilter(null, null, null, null)))
                 .containsExactly("Dev 1", "Dev 2", "Dev 3", "Dev 4");
     }
@@ -110,7 +126,7 @@ class JobApplicationRepositoryTest {
     @Test
     void findAll_withPaging_returnsPageAndTotals() {
         Page<JobApplication> page = repository.findAll(
-                JobApplicationSpecifications.matching(new ApplicationFilter(null, null, null, null)),
+                annas(new ApplicationFilter(null, null, null, null)),
                 PageRequest.of(1, 3, Sort.by("position")));
 
         assertThat(page.getContent()).extracting(JobApplication::getPosition).containsExactly("Dev 4");
@@ -121,7 +137,7 @@ class JobApplicationRepositoryTest {
     @Test
     void findAll_sortByCompanyName() {
         Page<JobApplication> page = repository.findAll(
-                JobApplicationSpecifications.matching(new ApplicationFilter(null, null, null, null)),
+                annas(new ApplicationFilter(null, null, null, null)),
                 PageRequest.of(0, 10, Sort.by(Sort.Order.desc("company.name"), Sort.Order.asc("position"))));
 
         assertThat(page.getContent()).extracting(JobApplication::getPosition)
@@ -136,7 +152,7 @@ class JobApplicationRepositoryTest {
     @Test
     void findAll_loadsCompanyEagerlyViaEntityGraph() {
         Page<JobApplication> page = repository.findAll(
-                JobApplicationSpecifications.matching(new ApplicationFilter(null, null, null, null)),
+                annas(new ApplicationFilter(null, null, null, null)),
                 PageRequest.of(0, 10));
 
         assertThat(page.getContent()).allSatisfy(application ->
@@ -145,12 +161,19 @@ class JobApplicationRepositoryTest {
 
     @Test
     void findById_loadsCompanyEagerlyViaEntityGraph() {
-        Long id = repository.findAll().getFirst().getId();
+        Long id = repository.findAll(annas(new ApplicationFilter(null, null, null, null))).getFirst().getId();
         em.clear();
 
-        JobApplication application = repository.findById(id).orElseThrow();
+        JobApplication application = repository.findByIdAndOwnerId(id, anna).orElseThrow();
 
         assertThat(Hibernate.isInitialized(application.getCompany())).isTrue();
+    }
+
+    @Test
+    void findByIdAndOwnerId_foreignApplication_isEmpty() {
+        Long annasId = repository.findAll(annas(new ApplicationFilter(null, null, null, null))).getFirst().getId();
+
+        assertThat(repository.findByIdAndOwnerId(annasId, ben)).isEmpty();
     }
 
     @Test

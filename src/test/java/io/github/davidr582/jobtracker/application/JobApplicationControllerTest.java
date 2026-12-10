@@ -1,5 +1,6 @@
 package io.github.davidr582.jobtracker.application;
 
+import static io.github.davidr582.jobtracker.security.WebMvcSecurityTestConfig.USER_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -11,6 +12,7 @@ import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
 import io.github.davidr582.jobtracker.application.dto.ApplicationResponse.CompanySummary;
 import io.github.davidr582.jobtracker.application.dto.CreateApplicationRequest;
 import io.github.davidr582.jobtracker.common.ResourceNotFoundException;
+import io.github.davidr582.jobtracker.security.WebMvcSecurityTestConfig;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -18,12 +20,14 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
@@ -36,6 +40,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
  * ohne dass ein echter Server läuft.
  */
 @WebMvcTest({JobApplicationController.class, CompanyApplicationsController.class})
+@Import(WebMvcSecurityTestConfig.class)
+@ActiveProfiles("test")
 class JobApplicationControllerTest {
 
     @Autowired
@@ -52,7 +58,7 @@ class JobApplicationControllerTest {
 
     @Test
     void create_validRequest_returns201WithLocationAndBody() {
-        when(service.create(any())).thenReturn(sampleResponse(5, ApplicationStatus.WISHLIST));
+        when(service.create(eq(USER_ID), any())).thenReturn(sampleResponse(5, ApplicationStatus.WISHLIST));
 
         assertThat(mvc.post().uri("/api/applications")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -66,7 +72,7 @@ class JobApplicationControllerTest {
                 .hasPathSatisfying("$.company.name", name -> assertThat(name).asString().isEqualTo("ACME GmbH"))
                 .hasPathSatisfying("$.appliedOn", date -> assertThat(date).asString().isEqualTo("2026-12-01"));
 
-        verify(service).create(new CreateApplicationRequest("Java Developer", 1L, null, null, null, null));
+        verify(service).create(USER_ID, new CreateApplicationRequest("Java Developer", 1L, null, null, null, null));
     }
 
     @Test
@@ -98,7 +104,7 @@ class JobApplicationControllerTest {
 
     @Test
     void findById_unknownId_returns404ProblemDetail() {
-        when(service.findById(99L)).thenThrow(new ResourceNotFoundException("Bewerbung", 99L));
+        when(service.findById(USER_ID, 99L)).thenThrow(new ResourceNotFoundException("Bewerbung", 99L));
 
         assertThat(mvc.get().uri("/api/applications/99"))
                 .hasStatus(HttpStatus.NOT_FOUND)
@@ -116,7 +122,7 @@ class JobApplicationControllerTest {
 
     @Test
     void findAll_passesFiltersPagingAndSortingToService() {
-        when(service.findAll(any(), any())).thenReturn(
+        when(service.findAll(eq(USER_ID), any(), any())).thenReturn(
                 new PageImpl<>(List.of(sampleResponse(1, ApplicationStatus.APPLIED)), PageRequest.of(1, 5), 6));
 
         assertThat(mvc.get().uri("/api/applications?status=APPLIED&companyId=3"
@@ -129,7 +135,7 @@ class JobApplicationControllerTest {
 
         ArgumentCaptor<ApplicationFilter> filter = ArgumentCaptor.forClass(ApplicationFilter.class);
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(service).findAll(filter.capture(), pageable.capture());
+        verify(service).findAll(eq(USER_ID), filter.capture(), pageable.capture());
         assertThat(filter.getValue()).isEqualTo(new ApplicationFilter(ApplicationStatus.APPLIED, 3L,
                 LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)));
         assertThat(pageable.getValue().getPageNumber()).isEqualTo(1);
@@ -139,19 +145,19 @@ class JobApplicationControllerTest {
 
     @Test
     void findAll_withoutParameters_usesDefaultSortNewestFirst() {
-        when(service.findAll(any(), any())).thenReturn(new PageImpl<>(List.of()));
+        when(service.findAll(eq(USER_ID), any(), any())).thenReturn(new PageImpl<>(List.of()));
 
         assertThat(mvc.get().uri("/api/applications")).hasStatusOk();
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(service).findAll(eq(new ApplicationFilter(null, null, null, null)), pageable.capture());
+        verify(service).findAll(eq(USER_ID), eq(new ApplicationFilter(null, null, null, null)), pageable.capture());
         assertThat(pageable.getValue().getPageSize()).isEqualTo(20);
         assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 
     @Test
     void changeStatus_forbiddenTransition_returns409WithAllowedStatuses() {
-        when(service.changeStatus(3L, ApplicationStatus.WISHLIST)).thenThrow(
+        when(service.changeStatus(USER_ID, 3L, ApplicationStatus.WISHLIST)).thenThrow(
                 new InvalidStatusTransitionException(ApplicationStatus.APPLIED, ApplicationStatus.WISHLIST));
 
         assertThat(mvc.patch().uri("/api/applications/3/status")
@@ -181,7 +187,7 @@ class JobApplicationControllerTest {
         assertThat(mvc.delete().uri("/api/applications/3"))
                 .hasStatus(HttpStatus.NO_CONTENT)
                 .body().isEmpty();
-        verify(service).delete(3L);
+        verify(service).delete(USER_ID, 3L);
     }
 
     /**
@@ -190,7 +196,7 @@ class JobApplicationControllerTest {
      */
     @Test
     void unexpectedError_returns500WithoutLeakingDetails() {
-        when(service.findById(1L)).thenThrow(new IllegalStateException("geheimes Detail: SELECT * FROM job_application"));
+        when(service.findById(USER_ID, 1L)).thenThrow(new IllegalStateException("geheimes Detail: SELECT * FROM job_application"));
 
         assertThat(mvc.get().uri("/api/applications/1"))
                 .hasStatus(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -202,7 +208,7 @@ class JobApplicationControllerTest {
 
     @Test
     void findByCompany_unknownCompany_returns404() {
-        when(service.findByCompany(eq(99L), any())).thenThrow(new ResourceNotFoundException("Firma", 99L));
+        when(service.findByCompany(eq(USER_ID), eq(99L), any())).thenThrow(new ResourceNotFoundException("Firma", 99L));
 
         assertThat(mvc.get().uri("/api/companies/99/applications"))
                 .hasStatus(HttpStatus.NOT_FOUND);
