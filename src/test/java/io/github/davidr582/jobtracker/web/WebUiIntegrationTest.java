@@ -382,6 +382,31 @@ class WebUiIntegrationTest {
         assertThat(contacts.findAll(me.id(), companyId)).isEmpty();
     }
 
+    // ------------------------------------------------------------------ Statistik
+
+    @Test
+    void stats_withoutApplications_showsHint() {
+        assertThat(mvc.get().uri("/stats").with(as(me))).hasStatusOk().bodyText()
+                .contains("Noch keine Bewerbungen")
+                .doesNotContain("data-chart");
+    }
+
+    @Test
+    void stats_showsTilesAndChartDataForOwnApplicationsOnly() throws Exception {
+        createApplication(me, "Eins", ApplicationStatus.APPLIED);
+        createApplication(me, "Zwei", ApplicationStatus.INTERVIEW);
+        createApplication(newUser(), "Fremd", ApplicationStatus.OFFER);
+
+        String body = mvc.get().uri("/stats").with(as(me)).exchange().getResponse().getContentAsString();
+
+        assertThat(body).contains("Bewerbungen gesamt", "Erfolg nach Quelle", "chart.umd.min.js", "Ohne Angabe");
+        // JSON im Attribut ist HTML-maskiert ("), nicht als rohes " (sonst endete das Attribut)
+        assertThat(body).contains("data-chart=\"{&quot;labels&quot;:[&quot;Merkliste&quot;")
+                .contains("{&quot;label&quot;:&quot;Bewerbungen&quot;,&quot;values&quot;:[0,1,0,1,0,0,0,0]}");
+        assertThat(mvc.get().uri("/webjars/chart.js/dist/chart.umd.min.js")).hasStatusOk();
+        assertThat(mvc.get().uri("/js/stats.js")).hasStatusOk();
+    }
+
     // ------------------------------------------------------------------ Hilfsmethoden
 
     private AppUser newUser() {

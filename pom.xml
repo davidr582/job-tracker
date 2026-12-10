@@ -76,6 +76,23 @@
 			<artifactId>htmx.org</artifactId>
 			<version>2.0.11</version>
 		</dependency>
+		<!--
+			Chart.js für die Diagramme der Statistikseite. Die fertige Datei
+			(chart.umd.min.js) enthält ihre Farb-Bibliothek schon, darum schließen wir
+			die zusätzlich angegebene Abhängigkeit aus (sie hat sogar nur einen
+			Versionsbereich statt einer festen Version).
+		-->
+		<dependency>
+			<groupId>org.webjars.npm</groupId>
+			<artifactId>chart.js</artifactId>
+			<version>4.6.3</version>
+			<exclusions>
+				<exclusion>
+					<groupId>org.webjars.npm</groupId>
+					<artifactId>kurkle__color</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
 		<!-- Actuator: Betriebs-Endpunkte wie /actuator/health (läuft die App?) und Metriken -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
