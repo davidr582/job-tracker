@@ -1,0 +1,43 @@
+# ============================================================
+# .gitignore – Dateien, die Git NICHT versionieren soll
+# ============================================================
+# Faustregel: Ins Repo kommt nur, was ein anderer Entwickler
+# braucht, um das Projekt zu bauen. Alles, was beim Bauen
+# entsteht oder nur auf deinem Rechner gilt, bleibt draußen.
+
+# --- Maven (Build-Werkzeug) ---
+# In "target/" legt Maven kompilierte .class-Dateien und das fertige .jar ab.
+# Das lässt sich jederzeit neu erzeugen, gehört also nicht ins Repo.
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# --- IntelliJ IDEA ---
+# ".idea/" enthält persönliche Editor-Einstellungen (Fensterlayout, lokale Pfade).
+# "*.iml" sind IntelliJ-Moduldateien. Beides erzeugt IntelliJ aus der pom.xml neu.
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# --- VS Code ---
+.vscode/
+
+# --- Betriebssystem-Müll ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Logs und lokale Datenbanken ---
+*.log
+logs/
+*.db
+*.mv.db
+
+# --- Secrets: Passwörter und API-Keys NIEMALS committen ---
+# ".env" enthält später z. B. das Datenbank-Passwort.
+.env
+*.env
+!.env.example
