@@ -1,0 +1,51 @@
+# Continuous Integration: baut das Projekt und führt alle Tests aus.
+#
+# Läuft bei jedem Push auf main und bei jedem Pull Request. Das Ergebnis
+# (grüner Haken / rotes Kreuz) erscheint am Commit und im Pull Request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Ein neuer Push auf denselben Branch bricht einen noch laufenden Build ab.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Minimale Rechte: Der Workflow darf den Code nur lesen.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest   # frische Linux-VM von GitHub, Docker ist vorinstalliert (für Testcontainers)
+    timeout-minutes: 20
+
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v7
+
+      - name: JDK 25 (Temurin) einrichten
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven      # heruntergeladene Bibliotheken zwischen Läufen merken
+
+      - name: Bauen und testen
+        run: ./mvnw -B verify
+
+      # Testberichte und Abdeckungsbericht zum Herunterladen anhängen,
+      # auch wenn der Build fehlschlägt (dann braucht man sie am meisten).
+      - name: Berichte hochladen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            target/surefire-reports/
+            target/site/jacoco/
+          retention-days: 14
