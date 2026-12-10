@@ -1,6 +1,7 @@
 package io.github.davidr582.jobtracker.application;
 
 import io.github.davidr582.jobtracker.common.AuditableEntity;
+import io.github.davidr582.jobtracker.common.ConflictException;
 import io.github.davidr582.jobtracker.company.Company;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
@@ -111,8 +112,11 @@ public class JobApplication extends AuditableEntity {
      * gespeichert, und beim Löschen der Bewerbung verschwinden sie mit.
      * Die Liste ist LAZY (Standard bei Collections): Sie wird nur geladen, wenn
      * jemand sie wirklich liest.
+     *
+     * <p>{@code orphanRemoval = true}: Fliegt ein Eintrag aus der Liste (nur über
+     * {@link #undoLastStatusChange}), löscht Hibernate auch seine Zeile.
      */
-    @OneToMany(mappedBy = "application", cascade = CascadeType.ALL)
+    @OneToMany(mappedBy = "application", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("changedAt ASC, id ASC")
     private List<StatusChange> statusChanges = new ArrayList<>();
 
@@ -157,6 +161,36 @@ public class JobApplication extends AuditableEntity {
         }
         statusChanges.add(new StatusChange(this, status, target, clock.instant()));
         status = target;
+    }
+
+    /**
+     * Macht den letzten Statuswechsel rückgängig, z. B. nach einem Verklicker auf dem Board.
+     *
+     * <p>Der Eintrag wird aus der Historie <b>gelöscht</b>, nicht durch einen Gegen-Eintrag
+     * ausgeglichen. Ein Versehen ist nie passiert und soll auch nicht in der Statistik
+     * auftauchen ("hat je ein Interview erreicht" fragt die Historie ab).
+     *
+     * <p>Rückwärts geht es also nur Schritt für Schritt über die Historie, nicht frei
+     * in jeden beliebigen Status. So bleibt die Historie stimmig: Jeder Eintrag führt
+     * vom Status des vorigen weiter.
+     *
+     * <p>Hatte der rückgängig gemachte Wechsel WISHLIST → APPLIED das Bewerbungsdatum
+     * automatisch gesetzt (es ist das Datum des Wechsels), wird es wieder geleert.
+     *
+     * @param clock für die Zeitzone, in der das Datum des Wechsels bestimmt wird
+     * @throws ConflictException wenn es keinen Wechsel zum Rückgängigmachen gibt
+     */
+    public void undoLastStatusChange(Clock clock) {
+        if (statusChanges.isEmpty()) {
+            throw new ConflictException("Es gibt keinen Statuswechsel, der sich rückgängig machen lässt");
+        }
+        StatusChange last = statusChanges.removeLast();
+        status = last.getFromStatus();
+        if (last.getToStatus() == ApplicationStatus.APPLIED && status == ApplicationStatus.WISHLIST
+                && appliedOn != null
+                && appliedOn.equals(LocalDate.ofInstant(last.getChangedAt(), clock.getZone()))) {
+            appliedOn = null;
+        }
     }
 
     public ApplicationSource getSource() {

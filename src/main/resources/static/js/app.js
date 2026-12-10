@@ -61,3 +61,67 @@ document.addEventListener("change", (event) => {
         field.hidden = select.value !== "new";
     }
 });
+
+// ---------------------------------------------------------------- Board: Drag & Drop
+//
+// Karten tragen data-move-url, data-version und data-allowed (erlaubte nächste
+// Status). Ablageziele tragen data-drop-status. Beim Loslassen schicken wir per
+// htmx dieselbe Anfrage wie die Auswahlliste "Verschieben …" und ersetzen das Board.
+// Die Regeln prüft der Server; hier wird nur vorab hervorgehoben, was erlaubt ist.
+//
+// Die Auswahlliste bleibt: für Tastatur, Screenreader und Handys (HTML-Drag-&-Drop
+// funktioniert mit Touch nicht überall).
+let draggedCard = null;
+
+// Ereignisse können auch an Textknoten hängen; wir brauchen immer ein Element.
+const elementOf = (event) => (event.target instanceof Element ? event.target : event.target.parentElement);
+
+function endDrag() {
+    document.querySelectorAll(".dragging, .drop-ok, .drop-hover, .is-dragged").forEach((el) =>
+        el.classList.remove("dragging", "drop-ok", "drop-hover", "is-dragged"));
+    draggedCard = null;
+}
+
+document.addEventListener("dragstart", (event) => {
+    const card = elementOf(event)?.closest(".card[data-move-url]");
+    if (!card) {
+        return;
+    }
+    draggedCard = card;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", card.id); // Firefox startet ohne Daten kein Ziehen
+    const allowed = card.dataset.allowed.split(" ");
+    const board = card.closest("#board");
+    board.classList.add("dragging");
+    card.classList.add("is-dragged");
+    board.querySelectorAll("[data-drop-status]").forEach((target) =>
+        target.classList.toggle("drop-ok", allowed.includes(target.dataset.dropStatus)));
+});
+
+document.addEventListener("dragover", (event) => {
+    // Innerstes Ziel zuerst: In "Abgeschlossen" gewinnt das Feld, nicht die Spalte
+    const target = draggedCard && elementOf(event)?.closest("[data-drop-status]");
+    document.querySelectorAll(".drop-hover").forEach((el) => el !== target && el.classList.remove("drop-hover"));
+    if (target?.classList.contains("drop-ok")) {
+        event.preventDefault(); // erst das erlaubt das Ablegen hier
+        event.dataTransfer.dropEffect = "move";
+        target.classList.add("drop-hover");
+    }
+});
+
+document.addEventListener("drop", (event) => {
+    const target = draggedCard && elementOf(event)?.closest("[data-drop-status].drop-ok");
+    if (!target) {
+        return;
+    }
+    event.preventDefault();
+    const card = draggedCard;
+    endDrag();
+    htmx.ajax("POST", card.dataset.moveUrl, {
+        target: "#board",
+        swap: "outerHTML",
+        values: { status: target.dataset.dropStatus, version: card.dataset.version },
+    });
+});
+
+document.addEventListener("dragend", endDrag);

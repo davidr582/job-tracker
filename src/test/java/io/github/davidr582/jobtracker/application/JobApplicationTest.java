@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import io.github.davidr582.jobtracker.common.ConflictException;
 import io.github.davidr582.jobtracker.company.Company;
 import java.time.Clock;
 import java.time.Instant;
@@ -126,6 +127,55 @@ class JobApplicationTest {
                 .isInstanceOf(InvalidStatusTransitionException.class);
 
         assertThat(application.getStatusChanges()).isEmpty();
+    }
+
+    @Test
+    void undoLastStatusChange_restoresPreviousStatusAndDropsTheEntry() {
+        JobApplication application = applicationWith(ApplicationStatus.APPLIED, TODAY.minusDays(5));
+        application.changeStatus(ApplicationStatus.INTERVIEW, CLOCK);
+        application.changeStatus(ApplicationStatus.REJECTED, CLOCK);
+
+        application.undoLastStatusChange(CLOCK);
+
+        assertThat(application.getStatus()).isEqualTo(ApplicationStatus.INTERVIEW);
+        assertThat(application.getStatusChanges()).extracting(StatusChange::getToStatus)
+                .containsExactly(ApplicationStatus.INTERVIEW);
+        // Danach geht es ganz normal weiter, auch Schritt für Schritt weiter zurück
+        application.undoLastStatusChange(CLOCK);
+        assertThat(application.getStatus()).isEqualTo(ApplicationStatus.APPLIED);
+        assertThat(application.getStatusChanges()).isEmpty();
+    }
+
+    @Test
+    void undoLastStatusChange_withoutHistory_throwsConflict() {
+        JobApplication application = applicationWith(ApplicationStatus.REJECTED, TODAY);
+
+        assertThatThrownBy(() -> application.undoLastStatusChange(CLOCK))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("keinen Statuswechsel");
+        assertThat(application.getStatus()).isEqualTo(ApplicationStatus.REJECTED);
+    }
+
+    @Test
+    void undoLastStatusChange_backToWishlist_clearsTheAutomaticallySetDate() {
+        JobApplication application = applicationWith(ApplicationStatus.WISHLIST, null);
+        application.changeStatus(ApplicationStatus.APPLIED, CLOCK);   // setzt appliedOn = heute
+
+        application.undoLastStatusChange(CLOCK);
+
+        assertThat(application.getStatus()).isEqualTo(ApplicationStatus.WISHLIST);
+        assertThat(application.getAppliedOn()).isNull();
+    }
+
+    @Test
+    void undoLastStatusChange_backToWishlist_keepsADateEnteredByHand() {
+        LocalDate enteredByHand = TODAY.minusDays(3);
+        JobApplication application = applicationWith(ApplicationStatus.WISHLIST, enteredByHand);
+        application.changeStatus(ApplicationStatus.APPLIED, CLOCK);
+
+        application.undoLastStatusChange(CLOCK);
+
+        assertThat(application.getAppliedOn()).isEqualTo(enteredByHand);
     }
 
     @Test

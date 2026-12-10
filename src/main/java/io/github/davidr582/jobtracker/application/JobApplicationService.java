@@ -97,6 +97,21 @@ public class JobApplicationService {
     }
 
     /**
+     * Macht den letzten Statuswechsel rückgängig (siehe {@link JobApplication#undoLastStatusChange}).
+     *
+     * @param expectedVersion die Version, die der Nutzer gesehen hat. Hat sich die
+     *                        Bewerbung inzwischen geändert, gibt es 409 statt eines
+     *                        Rückgängigmachens, das etwas anderes trifft als gedacht.
+     */
+    @Transactional
+    public ApplicationResponse undoLastStatusChange(Long ownerId, Long id, Long expectedVersion) {
+        JobApplication entity = getEntity(ownerId, id);
+        entity.verifyVersion(expectedVersion);
+        entity.undoLastStatusChange(clock);
+        return JobApplicationMapper.toResponse(repository.saveAndFlush(entity));
+    }
+
+    /**
      * Die Statushistorie, älteste zuerst. Die Liste ist LAZY und wird hier, noch in
      * der Transaktion, mit einer einzigen Abfrage nachgeladen.
      */

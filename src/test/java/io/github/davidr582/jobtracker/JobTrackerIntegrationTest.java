@@ -87,6 +87,15 @@ class JobTrackerIntegrationTest {
                 .hasPathSatisfying("$[0].from", from -> assertThat(from).asString().isEqualTo("WISHLIST"))
                 .hasPathSatisfying("$[0].changedAt", at -> assertThat(at).asString().isEqualTo("2026-12-10T10:00:00Z"));
 
+        // 5c. Verklickt: "Absage" lässt sich zurücknehmen, und der Eintrag verschwindet aus der Historie
+        assertThat(changeStatus(applicationId, "REJECTED")).hasStatusOk();
+        assertThat(send("POST", "/api/applications/" + applicationId + "/status/undo", ""))
+                .hasStatusOk()
+                .bodyJson().extractingPath("$.status").isEqualTo("INTERVIEW");
+        assertThat(get("/api/applications/" + applicationId + "/history"))
+                .bodyJson()
+                .hasPathSatisfying("$[*].to", to -> assertThat(to).asArray().containsExactly("APPLIED", "INTERVIEW"));
+
         // 6. Filter findet die Bewerbung
         assertThat(get("/api/applications?status=INTERVIEW&companyId=" + companyId))
                 .hasStatusOk()
@@ -657,6 +666,7 @@ class JobTrackerIntegrationTest {
                         "/api/applications/{applicationId}/interviews/{id}",
                         "/api/applications/{id}/history",
                         "/api/applications/{id}/status",
+                        "/api/applications/{id}/status/undo",
                         "/api/auth/login",
                         "/api/auth/me",
                         "/api/auth/register",

@@ -65,6 +65,14 @@
                     <br><small class="muted" th:text="${@uiFormat.dateTime(change.changedAt)}"></small>
                 </li>
             </ol>
+            <!-- Verklickt? Der letzte Wechsel lässt sich zurücknehmen (und verschwindet aus dem Verlauf). -->
+            <form th:unless="${history.isEmpty()}" class="inline" method="post"
+                  th:action="@{/applications/{id}/status/undo(id=${app.id})}"
+                  th:with="last=${history[history.size() - 1]}"
+                  th:data-confirm="'Letzten Wechsel zurücknehmen? Status wird wieder „' + #{status.__${last.from}__} + '“.'">
+                <input type="hidden" name="version" th:value="${app.version}">
+                <button type="submit" class="secondary outline small">Letzten Wechsel rückgängig</button>
+            </form>
         </article>
     </div>
 

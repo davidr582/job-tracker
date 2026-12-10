@@ -41,6 +41,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  * POST   /api/applications              neue Bewerbung            201 / 400 / 404 (Firma)
  * PUT    /api/applications/{id}         Bewerbung ersetzen        200 / 400 / 404
  * PATCH  /api/applications/{id}/status  Status wechseln           200 / 400 / 404 / 409
+ * POST   /api/applications/{id}/status/undo  letzten Wechsel zurück  200 / 404 / 409
  * DELETE /api/applications/{id}         Bewerbung löschen         204 / 404
  * </pre>
  */
@@ -132,6 +133,22 @@ public class JobApplicationController {
     public ApplicationResponse changeStatus(@CurrentUserId Long userId, @PathVariable Long id,
                                             @Valid @RequestBody ChangeStatusRequest request) {
         return service.changeStatus(userId, id, request.status(), request.version());
+    }
+
+    /**
+     * POST statt DELETE: Es wird zwar ein Historien-Eintrag gelöscht, aber vor allem
+     * eine Aktion ausgelöst, die auch den Status der Bewerbung ändert.
+     */
+    @Operation(summary = "Letzten Statuswechsel rückgängig machen",
+            description = "Entfernt den letzten Eintrag der Historie und stellt dessen Ausgangsstatus wieder her. "
+                    + "Mit version gibt es 409, falls sich die Bewerbung inzwischen geändert hat.")
+    @ApiResponse(responseCode = "200", description = "Rückgängig gemacht")
+    @ApiResponse(responseCode = "409", description = "Keine Historie oder veraltete Version")
+    @PostMapping("/{id}/status/undo")
+    public ApplicationResponse undoLastStatusChange(@CurrentUserId Long userId, @PathVariable Long id,
+            @Parameter(description = "Erwartete Version (optional)")
+            @RequestParam(required = false) Long version) {
+        return service.undoLastStatusChange(userId, id, version);
     }
 
     @Operation(summary = "Statushistorie einer Bewerbung", description = "Alle Statuswechsel, älteste zuerst.")
