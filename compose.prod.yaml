@@ -49,7 +49,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 768M   # Java nimmt sich davon 75 % (siehe Dockerfile)
+          memory: 600M   # Java-Heap davon 60 % (siehe Dockerfile); die App braucht ca. 300 MB
 
   caddy:
     image: caddy:2-alpine

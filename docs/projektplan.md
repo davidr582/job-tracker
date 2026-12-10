@@ -90,7 +90,7 @@ Fertig, wenn: alle CRUD-Endpunkte funktionieren, ungültige Eingaben 400 und unb
 - [x] Multi-Stage-Dockerfile oder Buildpacks
 - [x] Compose für kompletten Stack, Konfiguration über Umgebungsvariablen
 - [x] Actuator (Health, Metriken)
-- [ ] Hosting (Hetzner oder Fly.io/Railway), HTTPS mit Caddy
+- [ ] Hosting (Oracle Cloud Always Free + DuckDNS, kostenlos), HTTPS mit Caddy
 - [ ] CI: Image bauen, nach GHCR pushen, automatisch deployen
 - [x] `pg_dump`-Backup, JSON-Logs
 
