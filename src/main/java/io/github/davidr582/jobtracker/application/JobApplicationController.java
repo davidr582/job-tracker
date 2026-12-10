@@ -3,6 +3,7 @@ package io.github.davidr582.jobtracker.application;
 import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
 import io.github.davidr582.jobtracker.application.dto.ChangeStatusRequest;
 import io.github.davidr582.jobtracker.application.dto.CreateApplicationRequest;
+import io.github.davidr582.jobtracker.application.dto.StatusChangeResponse;
 import io.github.davidr582.jobtracker.application.dto.UpdateApplicationRequest;
 import io.github.davidr582.jobtracker.security.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
@@ -12,6 +13,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.List;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -126,6 +128,14 @@ public class JobApplicationController {
     public ApplicationResponse changeStatus(@CurrentUserId Long userId, @PathVariable Long id,
                                             @Valid @RequestBody ChangeStatusRequest request) {
         return service.changeStatus(userId, id, request.status(), request.version());
+    }
+
+    @Operation(summary = "Statushistorie einer Bewerbung", description = "Alle Statuswechsel, älteste zuerst.")
+    @ApiResponse(responseCode = "200", description = "Gefunden (Liste kann leer sein)")
+    @ApiResponse(responseCode = "404", description = "Bewerbung existiert nicht")
+    @GetMapping("/{id}/history")
+    public List<StatusChangeResponse> history(@CurrentUserId Long userId, @PathVariable Long id) {
+        return service.history(userId, id);
     }
 
     @Operation(summary = "Bewerbung löschen")

@@ -1,12 +1,17 @@
 package io.github.davidr582.jobtracker.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.davidr582.jobtracker.TestcontainersConfiguration;
 import io.github.davidr582.jobtracker.company.Company;
 import io.github.davidr582.jobtracker.user.Role;
 import io.github.davidr582.jobtracker.user.UserAccount;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
@@ -174,6 +179,41 @@ class JobApplicationRepositoryTest {
         Long annasId = repository.findAll(annas(new ApplicationFilter(null, null, null, null))).getFirst().getId();
 
         assertThat(repository.findByIdAndOwnerId(annasId, ben)).isEmpty();
+    }
+
+    @Test
+    void statusChanges_areSavedWithApplication_andLoadedInOrder() {
+        JobApplication application = repository.saveAndFlush(
+                new JobApplication("Historie", acme, ApplicationStatus.WISHLIST, null, null, null));
+        Clock monday = Clock.fixed(Instant.parse("2026-12-07T09:00:00Z"), ZoneOffset.UTC);
+        application.changeStatus(ApplicationStatus.APPLIED, monday);
+        application.changeStatus(ApplicationStatus.INTERVIEW, Clock.offset(monday, Duration.ofDays(3)));
+        em.flush();
+        em.clear();
+
+        JobApplication reloaded = repository.findByIdAndOwnerId(application.getId(), anna).orElseThrow();
+
+        assertThat(reloaded.getStatusChanges())
+                .extracting(StatusChange::getToStatus, StatusChange::getChangedAt)
+                .containsExactly(
+                        tuple(ApplicationStatus.APPLIED, Instant.parse("2026-12-07T09:00:00Z")),
+                        tuple(ApplicationStatus.INTERVIEW, Instant.parse("2026-12-10T09:00:00Z")));
+    }
+
+    @Test
+    void deletingApplication_deletesItsHistory() {
+        JobApplication application = repository.saveAndFlush(
+                new JobApplication("Weg damit", acme, ApplicationStatus.WISHLIST, null, null, null));
+        application.changeStatus(ApplicationStatus.APPLIED, Clock.systemUTC());
+        em.flush();
+
+        repository.delete(application);
+        em.flush();
+
+        Long remaining = em.getEntityManager()
+                .createQuery("select count(s) from StatusChange s", Long.class)
+                .getSingleResult();
+        assertThat(remaining).isZero();
     }
 
     @Test

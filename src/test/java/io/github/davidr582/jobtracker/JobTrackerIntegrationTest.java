@@ -95,6 +95,14 @@ class JobTrackerIntegrationTest {
         // 5. Zurück zu WISHLIST ist verboten → 409
         assertThat(changeStatus(applicationId, "WISHLIST")).hasStatus(HttpStatus.CONFLICT);
 
+        // 5b. Die Historie kennt beide erlaubten Wechsel, aber nicht den verbotenen
+        assertThat(get("/api/applications/" + applicationId + "/history"))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$[*].to", to -> assertThat(to).asArray().containsExactly("APPLIED", "INTERVIEW"))
+                .hasPathSatisfying("$[0].from", from -> assertThat(from).asString().isEqualTo("WISHLIST"))
+                .hasPathSatisfying("$[0].changedAt", at -> assertThat(at).asString().isEqualTo("2026-12-10T10:00:00Z"));
+
         // 6. Filter findet die Bewerbung
         assertThat(get("/api/applications?status=INTERVIEW&companyId=" + companyId))
                 .hasStatusOk()
@@ -314,6 +322,7 @@ class JobTrackerIntegrationTest {
         assertThat(get("/api/companies/" + annasCompany)).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(get("/api/companies/" + annasCompany + "/applications")).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(get("/api/applications/" + annasApplication)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(get("/api/applications/" + annasApplication + "/history")).hasStatus(HttpStatus.NOT_FOUND);
 
         // Ändern und Löschen: ebenfalls 404
         assertThat(send("PUT", "/api/companies/" + annasCompany, """
@@ -432,6 +441,7 @@ class JobTrackerIntegrationTest {
                         "/api/applications",
                         "/api/applications/{id}",
                         "/api/admin/users",
+                        "/api/applications/{id}/history",
                         "/api/applications/{id}/status",
                         "/api/auth/login",
                         "/api/auth/me",

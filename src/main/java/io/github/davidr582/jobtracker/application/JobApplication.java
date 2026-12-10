@@ -2,6 +2,7 @@ package io.github.davidr582.jobtracker.application;
 
 import io.github.davidr582.jobtracker.common.AuditableEntity;
 import io.github.davidr582.jobtracker.company.Company;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -12,8 +13,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Eine Bewerbung, so wie sie in der Datenbank gespeichert wird (JPA-Entity).
@@ -63,6 +70,19 @@ public class JobApplication extends AuditableEntity {
     @Column(length = 5000)
     private String notes;
 
+    /**
+     * 1:n zur Historie. {@code mappedBy}: Die Fremdschlüsselspalte gehört der
+     * StatusChange-Tabelle, hier ist nur die "Rückrichtung".
+     *
+     * <p>{@code cascade = ALL}: Neue Einträge werden zusammen mit der Bewerbung
+     * gespeichert, und beim Löschen der Bewerbung verschwinden sie mit.
+     * Die Liste ist LAZY (Standard bei Collections): Sie wird nur geladen, wenn
+     * jemand sie wirklich liest.
+     */
+    @OneToMany(mappedBy = "application", cascade = CascadeType.ALL)
+    @OrderBy("changedAt ASC, id ASC")
+    private List<StatusChange> statusChanges = new ArrayList<>();
+
     protected JobApplication() {
     }
 
@@ -86,20 +106,29 @@ public class JobApplication extends AuditableEntity {
      * niemand den Status an den Regeln vorbei ändern: Es gibt bewusst keinen
      * setStatus().
      *
-     * @param today wird übergeben statt LocalDate.now() aufzurufen, damit Tests
-     *              ein festes Datum verwenden können
+     * <p>Jeder echte Wechsel landet automatisch in der Historie. Weil das hier
+     * passiert und nicht im Service, kann kein Wechsel "vergessen" werden.
+     *
+     * @param clock wird übergeben statt Instant.now() aufzurufen, damit Tests eine
+     *              feste Uhrzeit verwenden können
      */
-    public void changeStatus(ApplicationStatus target, LocalDate today) {
+    public void changeStatus(ApplicationStatus target, Clock clock) {
         if (target == status) {
-            return; // nichts zu tun, kein Fehler
+            return; // nichts zu tun, kein Fehler, kein Historien-Eintrag
         }
         if (!status.canTransitionTo(target)) {
             throw new InvalidStatusTransitionException(status, target);
         }
         if (status == ApplicationStatus.WISHLIST && target == ApplicationStatus.APPLIED && appliedOn == null) {
-            appliedOn = today;
+            appliedOn = LocalDate.now(clock);
         }
+        statusChanges.add(new StatusChange(this, status, target, clock.instant()));
         status = target;
+    }
+
+    /** Die Historie, älteste zuerst. Nur lesbar, Einträge entstehen über changeStatus. */
+    public List<StatusChange> getStatusChanges() {
+        return Collections.unmodifiableList(statusChanges);
     }
 
     public Long getId() {

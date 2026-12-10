@@ -5,12 +5,13 @@ import static io.github.davidr582.jobtracker.application.JobApplicationSpecifica
 
 import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
 import io.github.davidr582.jobtracker.application.dto.CreateApplicationRequest;
+import io.github.davidr582.jobtracker.application.dto.StatusChangeResponse;
 import io.github.davidr582.jobtracker.application.dto.UpdateApplicationRequest;
 import io.github.davidr582.jobtracker.common.ResourceNotFoundException;
 import io.github.davidr582.jobtracker.company.Company;
 import io.github.davidr582.jobtracker.company.CompanyService;
 import java.time.Clock;
-import java.time.LocalDate;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -90,8 +91,18 @@ public class JobApplicationService {
     public ApplicationResponse changeStatus(Long ownerId, Long id, ApplicationStatus target, Long expectedVersion) {
         JobApplication entity = getOrThrow(ownerId, id);
         entity.verifyVersion(expectedVersion);
-        entity.changeStatus(target, LocalDate.now(clock));
+        entity.changeStatus(target, clock);
         return JobApplicationMapper.toResponse(repository.saveAndFlush(entity));
+    }
+
+    /**
+     * Die Statushistorie, älteste zuerst. Die Liste ist LAZY und wird hier, noch in
+     * der Transaktion, mit einer einzigen Abfrage nachgeladen.
+     */
+    public List<StatusChangeResponse> history(Long ownerId, Long id) {
+        return getOrThrow(ownerId, id).getStatusChanges().stream()
+                .map(StatusChangeResponse::from)
+                .toList();
     }
 
     @Transactional
