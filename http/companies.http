@@ -1,0 +1,55 @@
+### =====================================================================
+### Beispiel-Requests für die Firmen-API
+### =====================================================================
+
+@baseUrl = http://localhost:8080/api/companies
+
+### Alle Firmen (nach Name sortiert) → 200
+GET {{baseUrl}}
+
+### Firma anlegen → 201 Created
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Musterfirma GmbH",
+  "website": "https://example.com",
+  "location": "Leipzig"
+}
+
+> {% client.global.set("companyId", response.body.id); %}
+
+### Eine Firma → 200
+GET {{baseUrl}}/{{companyId}}
+
+### Firma ersetzen → 200
+PUT {{baseUrl}}/{{companyId}}
+Content-Type: application/json
+
+{
+  "name": "Musterfirma GmbH",
+  "website": "https://example.com",
+  "location": "Dresden"
+}
+
+### Bewerbungen einer Firma (mit Paging) → 200
+GET {{baseUrl}}/1/applications?size=5
+
+### Firma löschen (nur ohne Bewerbungen) → 204
+DELETE {{baseUrl}}/{{companyId}}
+
+### ---------------------------------------------------------------------
+### Fehlerfälle
+### ---------------------------------------------------------------------
+
+### Name existiert schon (Groß-/Kleinschreibung egal) → 409
+POST {{baseUrl}}
+Content-Type: application/json
+
+{ "name": "NORDLICHT SOFTWARE GMBH" }
+
+### Firma mit Bewerbungen löschen → 409
+DELETE {{baseUrl}}/1
+
+### Unbekannte Firma → 404
+GET {{baseUrl}}/999999/applications

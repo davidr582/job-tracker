@@ -44,16 +44,16 @@ Fertig, wenn: alle CRUD-Endpunkte funktionieren, ungültige Eingaben 400 und unb
 
 ## Etappe 2: Datenbank & Geschäftslogik
 
-- [ ] `docker-compose.yml` mit PostgreSQL
-- [ ] Flyway, Schema über `V1__init.sql`, Hibernate `ddl-auto=validate`
-- [ ] Spring-Profile `dev` und `test`
-- [ ] Entity `Company`, n:1 von `JobApplication` zu `Company`
-- [ ] Firmen-Endpunkte inkl. `GET /api/companies/{id}/applications`
-- [ ] Erlaubte Statusübergänge, verbotene liefern 409 Conflict
-- [ ] `PATCH /api/applications/{id}/status`
-- [ ] Filter (Status, Firma, Zeitraum), Paging/Sortierung mit `Pageable`
-- [ ] Audit-Felder `createdAt`, `updatedAt`
-- [ ] Demo-Daten per Flyway nur im dev-Profil
+- [x] `docker-compose.yml` mit PostgreSQL
+- [x] Flyway, Schema über `V1__init.sql`, Hibernate `ddl-auto=validate`
+- [x] Spring-Profile `dev` und `test`
+- [x] Entity `Company`, n:1 von `JobApplication` zu `Company`
+- [x] Firmen-Endpunkte inkl. `GET /api/companies/{id}/applications`
+- [x] Erlaubte Statusübergänge, verbotene liefern 409 Conflict
+- [x] `PATCH /api/applications/{id}/status`
+- [x] Filter (Status, Firma, Zeitraum), Paging/Sortierung mit `Pageable`
+- [x] Audit-Felder `createdAt`, `updatedAt`
+- [x] Demo-Daten per Flyway nur im dev-Profil
 
 ## Etappe 3: Tests, CI & API-Doku
 

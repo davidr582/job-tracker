@@ -1,52 +1,58 @@
 ### =====================================================================
 ### Beispiel-Requests für die Bewerbungs-API
 ###
-### In IntelliJ: App starten, dann links neben einem Request auf den grünen
-### Pfeil klicken. Requests werden durch "###" getrennt.
+### Vorher: docker compose up -d   und die App starten (Profil "dev").
+### In IntelliJ: links neben einem Request auf den grünen Pfeil klicken.
 ### Die Zeilen mit "> {% ... %}" merken sich die ID der zuletzt angelegten
 ### Bewerbung, damit die folgenden Requests sie verwenden können.
 ### =====================================================================
 
 @baseUrl = http://localhost:8080/api/applications
 
-### Bewerbung anlegen → 201 Created
+### Liste: neueste zuerst, 20 pro Seite (Standard) → 200
+GET {{baseUrl}}
+
+### Filter und Paging kombiniert → 200
+GET {{baseUrl}}?status=INTERVIEW&appliedFrom=2026-11-01&appliedTo=2026-12-31&page=0&size=10&sort=appliedOn,desc
+
+### Sortieren nach Firmenname → 200
+GET {{baseUrl}}?sort=company.name,asc
+
+### Bewerbung anlegen (companyId aus GET /api/companies) → 201 Created
 POST {{baseUrl}}
 Content-Type: application/json
 
 {
   "position": "Junior Java Developer",
-  "company": "ACME GmbH",
-  "status": "APPLIED",
+  "companyId": 1,
   "jobUrl": "https://example.com/jobs/123",
-  "appliedOn": "2026-12-01",
   "notes": "Über LinkedIn gefunden"
 }
 
 > {% client.global.set("id", response.body.id); %}
 
-### Minimal: nur Pflichtfelder, Status wird WISHLIST → 201
-POST {{baseUrl}}
-Content-Type: application/json
-
-{
-  "position": "Backend Engineer",
-  "company": "Beispiel AG"
-}
-
-### Alle Bewerbungen → 200
-GET {{baseUrl}}
-
 ### Eine Bewerbung → 200
 GET {{baseUrl}}/{{id}}
 
-### Bewerbung ersetzen → 200
+### Status wechseln: WISHLIST → APPLIED (setzt appliedOn auf heute) → 200
+PATCH {{baseUrl}}/{{id}}/status
+Content-Type: application/json
+
+{ "status": "APPLIED" }
+
+### Status wechseln: APPLIED → INTERVIEW → 200
+PATCH {{baseUrl}}/{{id}}/status
+Content-Type: application/json
+
+{ "status": "INTERVIEW" }
+
+### Bewerbung ersetzen (ohne Status, der geht nur über PATCH) → 200
 PUT {{baseUrl}}/{{id}}
 Content-Type: application/json
 
 {
   "position": "Junior Java Developer",
-  "company": "ACME GmbH",
-  "status": "INTERVIEW",
+  "companyId": 1,
   "jobUrl": "https://example.com/jobs/123",
   "appliedOn": "2026-12-01",
   "notes": "Erstes Gespräch am 15.12."
@@ -59,8 +65,21 @@ DELETE {{baseUrl}}/{{id}}
 ### Fehlerfälle
 ### ---------------------------------------------------------------------
 
+### Verbotener Statuswechsel (REJECTED ist ein Endzustand) → 409
+### (Bewerbung 2 ist in den Demo-Daten REJECTED)
+PATCH {{baseUrl}}/2/status
+Content-Type: application/json
+
+{ "status": "APPLIED" }
+
 ### Unbekannte ID → 404
 GET {{baseUrl}}/999999
+
+### Unbekannte Firma → 404
+POST {{baseUrl}}
+Content-Type: application/json
+
+{ "position": "Dev", "companyId": 999999 }
 
 ### Pflichtfelder fehlen, Datum in der Zukunft, kaputte URL → 400 mit Feldliste
 POST {{baseUrl}}
@@ -72,21 +91,11 @@ Content-Type: application/json
   "appliedOn": "2099-01-01"
 }
 
+### Unbekanntes Sortierfeld → 400
+GET {{baseUrl}}?sort=gibtsNicht
+
 ### Unbekannter Status → 400
-POST {{baseUrl}}
+PATCH {{baseUrl}}/1/status
 Content-Type: application/json
 
-{
-  "position": "Dev",
-  "company": "X",
-  "status": "VIELLEICHT"
-}
-
-### Kaputtes JSON → 400
-POST {{baseUrl}}
-Content-Type: application/json
-
-{ "position": "Dev",
-
-### Text statt Zahl als ID → 400
-GET {{baseUrl}}/abc
+{ "status": "VIELLEICHT" }
