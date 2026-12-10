@@ -105,7 +105,8 @@ Die Gratis-ARM-Server sind oft ausverkauft. Dann den zweiten Gratis-Typ nehmen:
 | Einstellung | Wert |
 |---|---|
 | Shape | *Change shape* → *Virtual machine* → *Specialty and previous generation* → **VM.Standard.E2.1.Micro** |
-| Image | ein Ubuntu-Image, das Oracle für diesen Shape erlaubt, z. B. **Canonical Ubuntu 22.04 Minimal** (24.04 war beim Einrichten für E2.1.Micro gesperrt). Erst das Image wechseln, dann den Shape: Ein ARM-Image ("aarch64") passt nicht zu einem AMD-Shape. Unser cloud-init funktioniert mit 22.04 und 24.04, normal und Minimal (geprüft: Pakete, Schema, Docker Compose mit `--wait-timeout`). |
+| Image | **Canonical Ubuntu 24.04 Minimal**. Erst das Image wechseln, dann den Shape: Ein ARM-Image ("aarch64") passt nicht zu einem AMD-Shape. Unser cloud-init funktioniert mit 22.04 und 24.04, normal und Minimal. |
+| Placement | Ist der Shape ausgegraut oder heißt es "nicht kompatibel mit dem Image", liegt es oft an der **Availability Domain**: Den Micro-Server gibt es nicht in jeder. Eine andere AD wählen. |
 
 Der Micro-Server ist klein (1/8 CPU-Kern, 1 GB RAM), reicht aber für die Demo. Lokal
 mit denselben Grenzen gemessen:
