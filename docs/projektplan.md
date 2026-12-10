@@ -21,11 +21,11 @@ Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
 
 ## Etappe 0: Vorbereitung
 
-- [ ] IntelliJ IDEA, JDK (LTS), Docker Desktop, Git installieren
-- [ ] GitHub-Repo `job-tracker` anlegen, `.gitignore` für Maven/IntelliJ
+- [x] IntelliJ IDEA, JDK (LTS), Docker Desktop, Git installieren
+- [x] GitHub-Repo `job-tracker` anlegen, `.gitignore` für Maven/IntelliJ
 - [ ] Java-Features üben: Records, Streams, Optional, switch mit Pattern Matching, Sealed Interfaces
 - [ ] 3–5 Aufgaben von Advent of Code in Java lösen
-- [ ] GitHub Projects (Kanban-Board) anlegen, jede Etappe als Issue eintragen
+- [x] GitHub Projects (Kanban-Board) anlegen, jede Etappe als Issue eintragen
 
 ## Etappe 1: REST-API-Grundgerüst
 
