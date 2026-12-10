@@ -1,18 +1,27 @@
 package io.github.davidr582.jobtracker.application.dto;
 
 import io.github.davidr582.jobtracker.application.ApplicationStatus;
+import java.time.Instant;
 import java.time.LocalDate;
 
 /**
  * Das, was die API über eine Bewerbung zurückgibt.
+ *
+ * <p>Die Firma steckt als kleines verschachteltes Objekt drin (ID und Name). So
+ * muss ein Client nicht für jede Bewerbung extra die Firma abfragen.
  */
 public record ApplicationResponse(
         Long id,
         String position,
-        String company,
+        CompanySummary company,
         ApplicationStatus status,
         String jobUrl,
         LocalDate appliedOn,
-        String notes
+        String notes,
+        Instant createdAt,
+        Instant updatedAt
 ) {
+
+    public record CompanySummary(Long id, String name) {
+    }
 }

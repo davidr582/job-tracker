@@ -1,0 +1,37 @@
+# Lokale Entwicklungsumgebung.
+#   Starten:   docker compose up -d
+#   Stoppen:   docker compose down          (Daten bleiben erhalten)
+#   Alles weg: docker compose down -v       (löscht auch das Daten-Volume)
+#
+# Die Zugangsdaten hier gelten NUR für die lokale Entwicklung.
+# Für den echten Betrieb (Etappe 6) kommen sie aus Umgebungsvariablen.
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: jobtracker
+      POSTGRES_USER: jobtracker
+      POSTGRES_PASSWORD: jobtracker
+    ports:
+      - "5432:5432"            # Host-Port:Container-Port
+    volumes:
+      - pgdata:/var/lib/postgresql   # Daten überleben Neustarts des Containers
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobtracker -d jobtracker"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Kleine Web-Oberfläche für die Datenbank: http://localhost:8081
+  # Login: System "PostgreSQL", Server "postgres", Benutzer/Passwort/DB "jobtracker"
+  adminer:
+    image: adminer:latest
+    ports:
+      - "8081:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
