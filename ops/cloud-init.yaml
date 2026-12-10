@@ -1,13 +1,17 @@
 #cloud-config
 # =====================================================================
-# Ersteinrichtung des Servers (Ubuntu 24.04), läuft beim allerersten Start.
+# Ersteinrichtung des Servers (Ubuntu 24.04), laeuft beim allerersten Start.
 #
-# Beim Anlegen der Instanz bei Oracle unter "Advanced options" → "Management"
-# → "Paste cloud-init script" einfügen. Vorher unten DEPLOY_PUBLIC_KEY ersetzen
+# Beim Anlegen der Instanz bei Oracle unter "Advanced options" -> "Management"
+# -> "Paste cloud-init script" einfuegen. Vorher unten DEPLOY_PUBLIC_KEY ersetzen
 # (siehe docs/deployment.md, Schritt 3).
 #
-# Ergebnis: Docker installiert, Firewall offen für 80/443, Anmeldung nur per
-# SSH-Schlüssel, automatische Sicherheitsupdates, Benutzer "deploy" für die CI.
+# WICHTIG: Diese Datei enthaelt bewusst NUR einfache ASCII-Zeichen (keine Umlaute,
+# keine Pfeile). Oracles Web-Konsole kodiert das Skript im Browser und bricht bei
+# Sonderzeichen mit "Incorrectly formatted request" ab.
+#
+# Ergebnis: Docker installiert, Firewall offen fuer 80/443, Anmeldung nur per
+# SSH-Schluessel, automatische Sicherheitsupdates, Benutzer "deploy" fuer die CI.
 # =====================================================================
 
 package_update: true
@@ -16,38 +20,38 @@ packages:
   - docker.io            # Docker aus den Ubuntu-Paketen: bekommt automatische Sicherheitsupdates
   - docker-compose-v2
   - unattended-upgrades  # installiert Sicherheitsupdates von selbst
-  - fail2ban             # sperrt IPs, die SSH-Passwörter durchprobieren
+  - fail2ban             # sperrt IPs, die SSH-Passwoerter durchprobieren
 
 users:
-  - default              # "ubuntu" mit dem SSH-Schlüssel aus der Oracle-Konsole (für dich)
-  - name: deploy         # nur für die automatischen Deployments aus GitHub Actions
+  - default              # "ubuntu" mit dem SSH-Schluessel aus der Oracle-Konsole (fuer dich)
+  - name: deploy         # nur fuer die automatischen Deployments aus GitHub Actions
     groups: [docker]
     shell: /bin/bash
     ssh_authorized_keys:
       - DEPLOY_PUBLIC_KEY
 
 write_files:
-  # SSH nur mit Schlüssel, nie mit Passwort, nie direkt als root
+  # SSH nur mit Schluessel, nie mit Passwort, nie direkt als root
   - path: /etc/ssh/sshd_config.d/90-hardening.conf
     content: |
       PasswordAuthentication no
       KbdInteractiveAuthentication no
       PermitRootLogin no
-  # Sicherheitsupdates täglich, bei Bedarf Neustart um 4 Uhr nachts
+  # Sicherheitsupdates taeglich, bei Bedarf Neustart um 4 Uhr nachts
   - path: /etc/apt/apt.conf.d/52-job-tracker
     content: |
       APT::Periodic::Update-Package-Lists "1";
       APT::Periodic::Unattended-Upgrade "1";
       Unattended-Upgrade::Automatic-Reboot "true";
       Unattended-Upgrade::Automatic-Reboot-Time "04:00";
-  # Docker-Logs nicht unbegrenzt wachsen lassen (3 Dateien à 10 MB pro Container)
+  # Docker-Logs nicht unbegrenzt wachsen lassen (3 Dateien je 10 MB pro Container)
   - path: /etc/docker/daemon.json
     content: |
       { "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }
 
 runcmd:
-  # Oracles Ubuntu-Images blockieren per iptables alles außer SSH. HTTP/HTTPS freigeben
-  # und die Regeln dauerhaft speichern (zusätzlich muss es in der Oracle-"Security List"
+  # Oracles Ubuntu-Images blockieren per iptables alles ausser SSH. HTTP/HTTPS freigeben
+  # und die Regeln dauerhaft speichern (zusaetzlich muss es in der Oracle-"Security List"
   # erlaubt sein, siehe docs/deployment.md).
   - iptables -I INPUT 1 -p tcp --dport 80 -m conntrack --ctstate NEW -j ACCEPT
   - iptables -I INPUT 1 -p tcp --dport 443 -m conntrack --ctstate NEW -j ACCEPT

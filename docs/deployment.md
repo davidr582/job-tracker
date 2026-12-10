@@ -66,9 +66,23 @@ Beim ersten Schlüssel eine **Passphrase** vergeben (schützt ihn, falls jemand 
 PC kommt). Beim zweiten bei der Passphrase-Frage **zweimal Enter** drücken: Die CI kann
 keine Passphrase eintippen.
 
-Dann [`ops/cloud-init.yaml`](../ops/cloud-init.yaml) in einen Editor kopieren (nicht im
-Repo ändern!) und `DEPLOY_PUBLIC_KEY` durch den Inhalt von
-`$HOME\.ssh\jobtracker_deploy.pub` ersetzen (eine Zeile, beginnt mit `ssh-ed25519`).
+Dann eine **Kopie** von [`ops/cloud-init.yaml`](../ops/cloud-init.yaml) außerhalb des
+Repos anlegen, in der `DEPLOY_PUBLIC_KEY` durch deinen öffentlichen Deploy-Schlüssel
+ersetzt ist. Die Vorlage im Repo bleibt allgemein, deine Kopie passt nur zu deinem
+Server. Im Projektordner:
+
+```powershell
+$vorlage = Get-Content ops\cloud-init.yaml -Raw
+$schluessel = (Get-Content $HOME\.ssh\jobtracker_deploy.pub -Raw).Trim()
+# WriteAllText schreibt UTF-8 OHNE "BOM". Ein BOM (unsichtbares Zeichen am Dateianfang,
+# das z. B. Set-Content in Windows PowerShell 5.1 einfügt) würde cloud-init verwirren.
+[IO.File]::WriteAllText("$HOME\Documents\cloud-init.yaml", $vorlage.Replace('DEPLOY_PUBLIC_KEY', $schluessel))
+notepad $HOME\Documents\cloud-init.yaml
+```
+
+In der Kopie muss eine Zeile `- ssh-ed25519 AAAA... github-deploy` stehen. Die Vorlage
+enthält bewusst keine Umlaute oder Pfeile: Oracles Web-Konsole bricht bei solchen
+Zeichen mit *"Incorrectly formatted request"* ab.
 
 ## Schritt 4: Server anlegen
 
@@ -184,6 +198,7 @@ Wiederherstellen: siehe [`betrieb.md`](betrieb.md#backups).
 
 | Symptom | Ursache / Lösung |
 |---|---|
+| Oracle: *Incorrectly formatted request* beim Erstellen | Sonderzeichen (Umlaute, Pfeile) oder ein BOM im cloud-init-Skript. Kopie neu erzeugen wie in Schritt 3 |
 | Browser: Verbindung abgelehnt | Schritt 5 (Security List) oder `sudo iptables -L INPUT` (Regeln für 80/443?) |
 | Zertifikatsfehler | DNS zeigt noch nicht auf den Server (Schritt 6); `docker compose -f compose.prod.yaml logs caddy` |
 | CI-Job `deploy`: *Host key verification failed* | `DEPLOY_KNOWN_HOSTS` neu setzen (Schritt 9), z. B. nach Neuaufbau des Servers |
