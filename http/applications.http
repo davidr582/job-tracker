@@ -1,0 +1,92 @@
+### =====================================================================
+### Beispiel-Requests für die Bewerbungs-API
+###
+### In IntelliJ: App starten, dann links neben einem Request auf den grünen
+### Pfeil klicken. Requests werden durch "###" getrennt.
+### Die Zeilen mit "> {% ... %}" merken sich die ID der zuletzt angelegten
+### Bewerbung, damit die folgenden Requests sie verwenden können.
+### =====================================================================
+
+@baseUrl = http://localhost:8080/api/applications
+
+### Bewerbung anlegen → 201 Created
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "position": "Junior Java Developer",
+  "company": "ACME GmbH",
+  "status": "APPLIED",
+  "jobUrl": "https://example.com/jobs/123",
+  "appliedOn": "2026-12-01",
+  "notes": "Über LinkedIn gefunden"
+}
+
+> {% client.global.set("id", response.body.id); %}
+
+### Minimal: nur Pflichtfelder, Status wird WISHLIST → 201
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "position": "Backend Engineer",
+  "company": "Beispiel AG"
+}
+
+### Alle Bewerbungen → 200
+GET {{baseUrl}}
+
+### Eine Bewerbung → 200
+GET {{baseUrl}}/{{id}}
+
+### Bewerbung ersetzen → 200
+PUT {{baseUrl}}/{{id}}
+Content-Type: application/json
+
+{
+  "position": "Junior Java Developer",
+  "company": "ACME GmbH",
+  "status": "INTERVIEW",
+  "jobUrl": "https://example.com/jobs/123",
+  "appliedOn": "2026-12-01",
+  "notes": "Erstes Gespräch am 15.12."
+}
+
+### Bewerbung löschen → 204 No Content
+DELETE {{baseUrl}}/{{id}}
+
+### ---------------------------------------------------------------------
+### Fehlerfälle
+### ---------------------------------------------------------------------
+
+### Unbekannte ID → 404
+GET {{baseUrl}}/999999
+
+### Pflichtfelder fehlen, Datum in der Zukunft, kaputte URL → 400 mit Feldliste
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "position": "",
+  "jobUrl": "kein link",
+  "appliedOn": "2099-01-01"
+}
+
+### Unbekannter Status → 400
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "position": "Dev",
+  "company": "X",
+  "status": "VIELLEICHT"
+}
+
+### Kaputtes JSON → 400
+POST {{baseUrl}}
+Content-Type: application/json
+
+{ "position": "Dev",
+
+### Text statt Zahl als ID → 400
+GET {{baseUrl}}/abc

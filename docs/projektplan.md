@@ -23,22 +23,22 @@ Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
 
 - [x] IntelliJ IDEA, JDK (LTS), Docker Desktop, Git installieren
 - [x] GitHub-Repo `job-tracker` anlegen, `.gitignore` für Maven/IntelliJ
-- [ ] Java-Features üben: Records, Streams, Optional, switch mit Pattern Matching, Sealed Interfaces
+- [x] Java-Features üben: Records, Streams, Optional, switch mit Pattern Matching, Sealed Interfaces
 - [ ] 3–5 Aufgaben von Advent of Code in Java lösen
 - [x] GitHub Projects (Kanban-Board) anlegen, jede Etappe als Issue eintragen
 
 ## Etappe 1: REST-API-Grundgerüst
 
-- [ ] Projekt über start.spring.io: Java, Maven, Spring Web, Spring Data JPA, Validation, H2, DevTools
-- [ ] Paketstruktur nach Feature (`application/`, `company/`, `common/`)
-- [ ] Entity `JobApplication` (Position, Firma als String, Status, URL, Datum, Notizen)
-- [ ] Enum `ApplicationStatus`: WISHLIST, APPLIED, SCREENING, INTERVIEW, OFFER, ACCEPTED, REJECTED, WITHDRAWN
-- [ ] DTOs als Records: `CreateApplicationRequest`, `UpdateApplicationRequest`, `ApplicationResponse`
-- [ ] Mapping Entity ↔ DTO (manuell)
-- [ ] Controller, Service, Repository mit CRUD-Endpunkten
-- [ ] Validierung mit `@Valid`, `@NotBlank`, `@PastOrPresent`
-- [ ] `GlobalExceptionHandler` mit `@RestControllerAdvice`, Fehler als ProblemDetail (RFC 9457)
-- [ ] `.http`-Datei mit Beispiel-Requests
+- [x] Projekt über start.spring.io: Java, Maven, Spring Web, Spring Data JPA, Validation, H2, DevTools
+- [x] Paketstruktur nach Feature (`application/`, `company/`, `common/`)
+- [x] Entity `JobApplication` (Position, Firma als String, Status, URL, Datum, Notizen)
+- [x] Enum `ApplicationStatus`: WISHLIST, APPLIED, SCREENING, INTERVIEW, OFFER, ACCEPTED, REJECTED, WITHDRAWN
+- [x] DTOs als Records: `CreateApplicationRequest`, `UpdateApplicationRequest`, `ApplicationResponse`
+- [x] Mapping Entity ↔ DTO (manuell)
+- [x] Controller, Service, Repository mit CRUD-Endpunkten
+- [x] Validierung mit `@Valid`, `@NotBlank`, `@PastOrPresent`
+- [x] `GlobalExceptionHandler` mit `@RestControllerAdvice`, Fehler als ProblemDetail (RFC 9457)
+- [x] `.http`-Datei mit Beispiel-Requests
 
 Fertig, wenn: alle CRUD-Endpunkte funktionieren, ungültige Eingaben 400 und unbekannte IDs 404 liefern.
 

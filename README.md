@@ -3,11 +3,22 @@
 Eine REST-API (später mit Web-Oberfläche) zum Verwalten der eigenen Bewerbungen,
 gebaut mit Java und Spring Boot.
 
-> 🚧 Projekt im Aufbau – aktuell: **Etappe 0 (Vorbereitung)**
+> 🚧 Projekt im Aufbau – aktuell: **Etappe 1 (REST-API-Grundgerüst)**
+
+## Lokal starten
+
+Voraussetzung: JDK 25.
+
+```bash
+./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
+```
+
+Die API läuft dann unter `http://localhost:8080/api/applications`.
+Beispiel-Requests liegen in [`http/applications.http`](http/applications.http).
 
 ## Geplanter Tech-Stack
 
-- Java 21+ und Spring Boot
+- Java 25 und Spring Boot 4
 - PostgreSQL und Flyway
 - JUnit 5, Mockito, Testcontainers
 - Docker und GitHub Actions
@@ -15,7 +26,7 @@ gebaut mit Java und Spring Boot.
 ## Roadmap
 
 - [ ] Etappe 0: Vorbereitung
-- [ ] Etappe 1: REST-API-Grundgerüst
+- [x] Etappe 1: REST-API-Grundgerüst
 - [ ] Etappe 2: Datenbank & Geschäftslogik
 - [ ] Etappe 3: Tests, CI & API-Doku
 - [ ] Etappe 4: Benutzer & Sicherheit
