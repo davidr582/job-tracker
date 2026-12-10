@@ -1,5 +1,6 @@
 package io.github.davidr582.jobtracker.common;
 
+import java.io.Serial;
 import java.util.Map;
 
 /**
@@ -8,6 +9,9 @@ import java.util.Map;
  * daraus HTTP 409 Conflict.
  */
 public class ConflictException extends RuntimeException {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     public ConflictException(String message) {
         super(message);

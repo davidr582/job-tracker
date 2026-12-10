@@ -115,10 +115,12 @@ ohne das Passwort zu kennen und ohne etwas ungefragt zu ändern
 
 ## Etappe 9: Feinschliff & Präsentation
 
-- [ ] README als Visitenkarte (Demo-Link, Screenshots, Mermaid-Diagramm, Tech-Stack-Begründung, Startanleitung, Learnings)
-- [ ] Warnungen beheben, ggf. SonarCloud/Checkstyle
-- [ ] 2–3 ADRs in `docs/adr/`
-- [ ] Repo anpinnen, Profil-README, optional Blog/LinkedIn-Post
+- [x] README als Visitenkarte (Demo-Link, Screenshots, Mermaid-Diagramm, Tech-Stack-Begründung, Startanleitung, Learnings)
+- [x] Warnungen beheben: Compiler mit `-Xlint:all`, Build-Log warnungsfrei
+      (SonarCloud/Checkstyle bewusst weggelassen: Compiler-Warnungen, Abdeckungs-Gate
+      und Code-Review in Pull Requests reichen für ein Ein-Personen-Projekt)
+- [x] ADRs in [`docs/adr/`](adr/README.md)
+- [ ] Repo anpinnen, Profil-README
 
 ## Etappe 10: Optional: weitere Wow-Features
 
