@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Registrieren')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow">
+    <article>
+        <h1>Registrieren</h1>
+        <!-- th:object + *{feld}: Thymeleaf füllt die Felder mit den Werten aus "form"
+             und zeigt Fehler aus dem BindingResult an (th:errors). -->
+        <form th:action="@{/register}" th:object="${form}" method="post" novalidate>
+            <label>E-Mail
+                <input type="email" th:field="*{email}" autocomplete="username"
+                       th:attrappend="aria-invalid=${#fields.hasErrors('email')} ? 'true'">
+                <small th:if="${#fields.hasErrors('email')}" th:errors="*{email}" class="field-error"></small>
+            </label>
+            <label>Passwort (mindestens 8 Zeichen)
+                <input type="password" th:field="*{password}" autocomplete="new-password"
+                       th:attrappend="aria-invalid=${#fields.hasErrors('password')} ? 'true'">
+                <small th:if="${#fields.hasErrors('password')}" th:errors="*{password}" class="field-error"></small>
+            </label>
+            <button type="submit">Konto anlegen</button>
+        </form>
+        <p>Schon registriert? <a th:href="@{/login}">Anmelden</a></p>
+    </article>
+</main>
+</body>
+</html>

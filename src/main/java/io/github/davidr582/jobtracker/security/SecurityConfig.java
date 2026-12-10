@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
@@ -18,6 +19,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -32,20 +34,37 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  * sich den Nutzer. Ein anderer Filter prüft dann die Regeln unten. Fehlt das Token
  * oder ist es ungültig, kommt die Anfrage nie beim Controller an.
  *
- * <p><b>Stateless:</b> Der Server merkt sich keine Sitzungen (keine Session, kein
- * Cookie). Jede Anfrage bringt ihr Token selbst mit. Dadurch kann man beliebig viele
- * Server-Instanzen nebeneinander betreiben, und ein Neustart meldet niemanden ab.
+ * <p><b>Zwei Ketten für zwei Arten von Clients:</b>
+ * <ul>
+ *   <li><b>API</b> ({@code /api/**}, Swagger, Actuator): Programme wie das Frontend
+ *       eines anderen Entwicklers oder curl. Ausweis ist ein JWT im Header.
+ *       <i>Stateless</i>: Der Server merkt sich keine Sitzungen, jede Anfrage bringt
+ *       ihr Token selbst mit.</li>
+ *   <li><b>Weboberfläche</b> (alles andere): Menschen im Browser. Login per Formular,
+ *       danach merkt sich der Server die Sitzung ("Session"), der Browser schickt
+ *       ein Session-Cookie mit. Weil der Browser Cookies <i>automatisch</i> mitschickt,
+ *       braucht diese Kette den CSRF-Schutz (siehe dort).</li>
+ * </ul>
+ * Spring prüft die Ketten in der Reihenfolge von {@code @Order}: Passt der
+ * {@code securityMatcher} der API-Kette, gilt sie, sonst die Web-Kette.
  */
 @Configuration
 @EnableConfigurationProperties(CorsProperties.class)
 public class SecurityConfig {
 
+    /** Pfade, für die die API-Kette zuständig ist. */
+    static final String[] API_PATHS = {
+            "/api/**", "/actuator/**", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**"
+    };
+
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http,
+    @Order(1)
+    SecurityFilterChain apiSecurityFilterChain(HttpSecurity http,
                                             JwtAuthenticationConverter jwtAuthenticationConverter,
                                             AuthenticationEntryPoint authenticationEntryPoint,
                                             AccessDeniedHandler accessDeniedHandler) throws Exception {
         http
+                .securityMatcher(API_PATHS)
                 // CSRF-Schutz braucht man gegen Angriffe über Cookies. Wir nutzen keine
                 // Cookies, sondern einen Header, den ein fremder Browser-Tab nicht
                 // mitschicken kann. Darum ist CSRF hier überflüssig.
@@ -56,11 +75,10 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // Ohne Token erreichbar: Registrieren, Login, API-Doku und die
-                        // interne Fehlerseite (/error, sonst würde ein 404 zu einem 401).
+                        // Ohne Token erreichbar: Registrieren, Login und die API-Doku.
+                        // (Die interne Fehlerseite /error gibt die Web-Kette frei.)
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers("/error").permitAll()
                         // Betrieb: Docker und der Server fragen ohne Token, ob die App läuft.
                         // Die übrigen Actuator-Endpunkte verraten Interna, darum nur für Admins.
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
@@ -77,6 +95,46 @@ public class SecurityConfig {
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler));
+        return http.build();
+    }
+
+    /**
+     * Die Kette für die Weboberfläche (Thymeleaf-Seiten).
+     *
+     * <p><b>CSRF (Cross-Site Request Forgery):</b> Eine fremde Webseite könnte ein
+     * unsichtbares Formular enthalten, das an {@code /applications/1/delete} schickt.
+     * Ist man bei uns eingeloggt, schickt der Browser das Session-Cookie mit, und die
+     * Anfrage sähe echt aus. Darum muss jedes Formular zusätzlich ein geheimes Token
+     * mitschicken, das nur unsere eigenen Seiten kennen. Thymeleaf fügt es bei
+     * {@code th:action} automatisch ein, htmx schickt es als Header (siehe app.js).
+     *
+     * <p><b>Content-Security-Policy:</b> Der Browser führt nur Skripte und Styles von
+     * unserem eigenen Server aus, keine eingebetteten ({@code <script>...</script>} im
+     * HTML). Gelingt es jemandem, HTML in eine Seite zu schmuggeln (z. B. über eine
+     * Notiz), läuft sein Skript trotzdem nicht. Darum steht bei uns alles JavaScript in
+     * eigenen Dateien unter /js.
+     */
+    @Bean
+    @Order(2)
+    SecurityFilterChain webSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/login", "/register", "/error").permitAll()
+                        // "Demo ausprobieren" (nur wenn eingeschaltet, sonst gibt es /demo gar nicht)
+                        .requestMatchers(HttpMethod.POST, "/demo").permitAll()
+                        .requestMatchers("/webjars/**", "/css/**", "/js/**", "/favicon.ico", "/favicon.svg").permitAll()
+                        .anyRequest().authenticated())
+                .formLogin(form -> form
+                        .loginPage("/login")              // eigene Seite statt der von Spring
+                        .usernameParameter("email")
+                        .defaultSuccessUrl("/board", false))
+                .logout(logout -> logout.logoutSuccessUrl("/login?logout"))
+                .headers(headers -> headers
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(
+                                "default-src 'self'; img-src 'self' data:; object-src 'none'; "
+                                        + "base-uri 'self'; form-action 'self'; frame-ancestors 'none'"))
+                        .referrerPolicy(referrer -> referrer.policy(
+                                ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN)));
         return http.build();
     }
 

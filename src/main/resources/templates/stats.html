@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Statistik')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container">
+    <h1>Statistik</h1>
+
+    <p th:if="${stats.totalApplications == 0}" class="muted">
+        Noch keine Bewerbungen. Sobald du welche anlegst, erscheinen hier deine Zahlen.
+    </p>
+
+    <th:block th:unless="${stats.totalApplications == 0}">
+        <!-- Kennzahlen: einzelne Zahlen brauchen kein Diagramm -->
+        <section class="tiles" aria-label="Kennzahlen">
+            <article class="tile">
+                <p class="tile-label">Bewerbungen gesamt</p>
+                <p class="tile-value" th:text="${stats.totalApplications}">0</p>
+                <p class="tile-note">inklusive Merkliste</p>
+            </article>
+            <article class="tile">
+                <p class="tile-label">Abgeschickt</p>
+                <p class="tile-value" th:text="${stats.sentApplications}">0</p>
+                <p class="tile-note" th:text="|davon ${stats.respondedApplications} mit Rückmeldung|"></p>
+            </article>
+            <article class="tile">
+                <p class="tile-label">Antwortquote</p>
+                <p class="tile-value"
+                   th:text="${stats.responseRate} != null ? ${#numbers.formatInteger(stats.responseRate * 100, 1)} + ' %' : '–'">–</p>
+                <p class="tile-note">Absagen zählen als Antwort</p>
+            </article>
+            <article class="tile">
+                <p class="tile-label">Tage bis zur Antwort</p>
+                <p class="tile-value"
+                   th:text="${stats.averageDaysToFirstResponse} != null ? ${#numbers.formatDecimal(stats.averageDaysToFirstResponse, 1, 1, 'COMMA')} : '–'">–</p>
+                <p class="tile-note">Durchschnitt bis zur ersten Rückmeldung</p>
+            </article>
+        </section>
+
+        <div class="grid charts">
+            <article>
+                <h2>Abgeschickte Bewerbungen pro Woche</h2>
+                <p class="muted" th:text="|letzte ${weeks} Wochen, beschriftet mit dem Montag der Woche|"></p>
+                <!-- data-chart: die Daten als JSON (siehe StatsPageController), gezeichnet von stats.js -->
+                <div class="chart-box">
+                    <canvas class="chart" data-kind="columns" th:data-chart="${weekChart}"
+                            role="img" aria-label="Säulendiagramm: abgeschickte Bewerbungen pro Woche"></canvas>
+                </div>
+                <details>
+                    <summary>Als Tabelle</summary>
+                    <table class="numbers">
+                        <thead><tr><th>Woche ab</th><th>Bewerbungen</th></tr></thead>
+                        <tbody>
+                        <tr th:each="w : ${stats.applicationsPerWeek}">
+                            <td th:text="${#temporals.format(w.weekStart, 'dd.MM.yyyy')}"></td>
+                            <td th:text="${w.count}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </details>
+            </article>
+
+            <article>
+                <h2>Bewerbungen nach Status</h2>
+                <p class="muted">aktueller Stand, in der Reihenfolge des Ablaufs</p>
+                <div class="chart-box">
+                    <canvas class="chart" data-kind="bars" th:data-chart="${statusChart}"
+                            role="img" aria-label="Balkendiagramm: Anzahl Bewerbungen pro Status"></canvas>
+                </div>
+                <details>
+                    <summary>Als Tabelle</summary>
+                    <table class="numbers">
+                        <thead><tr><th>Status</th><th>Bewerbungen</th></tr></thead>
+                        <tbody>
+                        <tr th:each="entry : ${stats.byStatus}">
+                            <td th:text="#{status.__${entry.key}__}"></td>
+                            <td th:text="${entry.value}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </details>
+            </article>
+        </div>
+
+        <article th:unless="${stats.bySource.isEmpty()}">
+            <h2>Erfolg nach Quelle</h2>
+            <p class="muted">abgeschickte Bewerbungen und wie weit sie gekommen sind</p>
+            <div class="chart-box">
+                <canvas class="chart" data-kind="grouped" th:data-chart="${sourceChart}"
+                        role="img" aria-label="Gruppiertes Balkendiagramm: Erfolg nach Quelle"></canvas>
+            </div>
+            <table class="numbers">
+                <thead>
+                <tr><th>Quelle</th><th>Abgeschickt</th><th>Rückmeldung</th><th>Interview</th><th>Angebot</th><th>Antwortquote</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="row : ${stats.bySource}">
+                    <td th:text="${row.source} ? #{source.__${row.source}__} : 'Ohne Angabe'"></td>
+                    <td th:text="${row.applications}"></td>
+                    <td th:text="${row.responses}"></td>
+                    <td th:text="${row.interviews}"></td>
+                    <td th:text="${row.offers}"></td>
+                    <td th:text="${row.responseRate} != null ? ${#numbers.formatInteger(row.responseRate * 100, 1)} + ' %' : '–'"></td>
+                </tr>
+                </tbody>
+            </table>
+        </article>
+    </th:block>
+</main>
+<!-- Nur auf dieser Seite: Chart.js und unser Zeichen-Skript (defer = in dieser Reihenfolge, nach dem HTML) -->
+<script th:src="@{/webjars/chart.js/dist/chart.umd.min.js}" defer></script>
+<script th:src="@{/js/stats.js}" defer></script>
+</body>
+</html>

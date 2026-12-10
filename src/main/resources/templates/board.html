@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Board')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container-fluid">
+
+    <!-- Dieses Fragment schickt der Server nach einem Statuswechsel per htmx allein zurück -->
+    <div id="board" th:fragment="board">
+        <p th:if="${error}" class="notice error" role="alert" th:text="${error}"></p>
+
+        <p th:if="${columns.?[!cards.isEmpty()].isEmpty()}" class="notice">
+            Noch keine Bewerbungen. <a th:href="@{/applications/new}">Erste Bewerbung anlegen</a>
+        </p>
+
+        <div class="board">
+            <section class="column" th:each="col : ${columns}">
+                <h2>
+                    <span th:text="${col.status} ? #{status.__${col.status}__} : 'Abgeschlossen'">Status</span>
+                    <small class="count" th:text="${col.cards.size()}">0</small>
+                </h2>
+
+                <article class="card" th:each="app : ${col.cards}" th:id="'card-' + ${app.id}">
+                    <a th:href="@{/applications/{id}(id=${app.id})}"><strong th:text="${app.position}">Position</strong></a>
+                    <div class="muted" th:text="${app.company.name}">Firma</div>
+                    <div class="muted" th:if="${app.appliedOn}"
+                         th:text="'Beworben am ' + ${#temporals.format(app.appliedOn, 'dd.MM.yyyy')}"></div>
+                    <mark th:if="${col.status == null}" th:text="#{status.__${app.status}__}"
+                          th:class="'status-' + ${app.status}"></mark>
+                    <ul class="tags" th:unless="${app.tags.isEmpty()}">
+                        <li th:each="tag : ${app.tags}" th:text="${tag}">tag</li>
+                    </ul>
+
+                    <!--
+                      Statuswechsel: hx-post schickt das Formular per htmx, sobald sich die
+                      Auswahl ändert (hx-trigger="change"), und ersetzt #board durch die Antwort.
+                      Zur Auswahl stehen nur die erlaubten nächsten Status.
+                    -->
+                    <form th:unless="${app.status.isFinal()}" method="post"
+                          th:action="@{/board/applications/{id}/status(id=${app.id})}"
+                          th:hx-post="@{/board/applications/{id}/status(id=${app.id})}"
+                          hx-trigger="change, submit" hx-target="#board" hx-swap="outerHTML">
+                        <input type="hidden" name="version" th:value="${app.version}">
+                        <select name="status" th:aria-label="'Status ändern: ' + ${app.position}" required>
+                            <option value="" selected disabled>Verschieben …</option>
+                            <option th:each="next : ${app.status.allowedNextStatuses()}"
+                                    th:value="${next}" th:text="#{status.__${next}__}"></option>
+                        </select>
+                        <noscript><button type="submit" class="small">OK</button></noscript>
+                    </form>
+                </article>
+            </section>
+        </div>
+    </div>
+</main>
+</body>
+</html>

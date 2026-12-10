@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Firmen')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container">
+    <div class="page-head">
+        <h1>Firmen</h1>
+        <a th:href="@{/companies/new}" role="button">Neue Firma</a>
+    </div>
+
+    <p th:if="${companies.isEmpty()}" class="muted">
+        Noch keine Firmen. Firmen entstehen auch automatisch, wenn du bei einer neuen Bewerbung
+        einen neuen Firmennamen einträgst.
+    </p>
+
+    <table th:unless="${companies.isEmpty()}">
+        <thead><tr><th>Name</th><th>Ort</th><th>Website</th></tr></thead>
+        <tbody>
+        <tr th:each="c : ${companies}">
+            <td><a th:href="@{/companies/{id}(id=${c.id})}" th:text="${c.name}"></a></td>
+            <td th:text="${c.location} ?: '–'"></td>
+            <td><a th:if="${c.website}" th:href="${c.website}" th:text="${c.website}"
+                   target="_blank" rel="noopener noreferrer"></a><span th:unless="${c.website}">–</span></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

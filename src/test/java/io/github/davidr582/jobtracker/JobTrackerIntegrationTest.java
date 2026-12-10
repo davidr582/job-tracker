@@ -6,19 +6,13 @@ import com.jayway.jsonpath.JsonPath;
 import io.github.davidr582.jobtracker.user.Role;
 import io.github.davidr582.jobtracker.user.UserAccount;
 import io.github.davidr582.jobtracker.user.UserAccountRepository;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -38,18 +32,8 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import({TestcontainersConfiguration.class, JobTrackerIntegrationTest.FixedClockConfig.class})
+@Import({TestcontainersConfiguration.class, FixedClockTestConfig.class})
 class JobTrackerIntegrationTest {
-
-    /** Ersetzt die echte Uhr: "heute" ist im Test immer der 10.12.2026. */
-    @TestConfiguration
-    static class FixedClockConfig {
-        @Bean
-        @Primary
-        Clock fixedClock() {
-            return Clock.fixed(Instant.parse("2026-12-10T10:00:00Z"), ZoneOffset.UTC);
-        }
-    }
 
     @Autowired
     private MockMvcTester mvc;

@@ -96,9 +96,9 @@ Fertig, wenn: alle CRUD-Endpunkte funktionieren, ungültige Eingaben 400 und unb
 
 ## Etappe 7: Frontend (Thymeleaf + htmx)
 
-- [ ] Login/Registrierung, Kanban-Board, Detailansicht, Formulare
-- [ ] Statistik-Seite mit Chart.js, Styling mit Pico CSS oder Tailwind
-- [ ] Demo-Account mit Beispieldaten
+- [x] Login/Registrierung, Kanban-Board, Detailansicht, Formulare
+- [x] Statistik-Seite mit Chart.js, Styling mit Pico CSS oder Tailwind
+- [x] Demo-Account mit Beispieldaten
 
 ## Etappe 8: Wow-Features (1–2 auswählen)
 

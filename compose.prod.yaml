@@ -43,6 +43,8 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt in .env}
       JOBTRACKER_JWT_SECRET: ${JOBTRACKER_JWT_SECRET:?JOBTRACKER_JWT_SECRET fehlt in .env}
       JOBTRACKER_CORS_ALLOWED_ORIGINS: ${JOBTRACKER_CORS_ALLOWED_ORIGINS:-}
+      # Demo-Konto mit Beispieldaten ("Demo ausprobieren"); in .env auf false setzen zum Abschalten
+      JOBTRACKER_DEMO_ENABLED: ${JOBTRACKER_DEMO_ENABLED:-true}
     depends_on:
       postgres:
         condition: service_healthy

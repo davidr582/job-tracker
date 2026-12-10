@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${companyId} ? 'Firma bearbeiten' : 'Neue Firma')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow-wide">
+    <h1 th:text="${companyId} ? 'Firma bearbeiten' : 'Neue Firma'">Neue Firma</h1>
+
+    <form th:object="${form}" method="post" novalidate
+          th:action="${companyId} ? @{/companies/{id}(id=${companyId})} : @{/companies}">
+
+        <p th:if="${#fields.hasGlobalErrors()}" class="notice error" role="alert"
+           th:each="err : ${#fields.globalErrors()}" th:text="${err}"></p>
+
+        <input type="hidden" th:field="*{version}">
+
+        <label>Name *
+            <input type="text" th:field="*{name}" required
+                   th:attrappend="aria-invalid=${#fields.hasErrors('name')} ? 'true'">
+            <small class="field-error" th:errors="*{name}"></small>
+        </label>
+
+        <div class="grid">
+            <label>Website
+                <input type="url" th:field="*{website}" placeholder="https://…"
+                       th:attrappend="aria-invalid=${#fields.hasErrors('website')} ? 'true'">
+                <small class="field-error" th:errors="*{website}"></small>
+            </label>
+            <label>Ort
+                <input type="text" th:field="*{location}" placeholder="z. B. Leipzig oder remote"
+                       th:attrappend="aria-invalid=${#fields.hasErrors('location')} ? 'true'">
+                <small class="field-error" th:errors="*{location}"></small>
+            </label>
+        </div>
+
+        <div class="actions">
+            <button type="submit" th:text="${companyId} ? 'Speichern' : 'Anlegen'">Anlegen</button>
+            <a th:href="${companyId} ? @{/companies/{id}(id=${companyId})} : @{/companies}"
+               role="button" class="secondary outline">Abbrechen</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

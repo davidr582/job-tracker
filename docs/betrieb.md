@@ -89,6 +89,21 @@ Caddy loggt jeden Zugriff ebenfalls als JSON (`logs caddy`).
 
 Docker prüft `/actuator/health/liveness` alle 30 Sekunden (`docker ps` → `healthy`).
 
+## Demo-Konto
+
+Im Profil `prod` ist das Demo-Konto eingeschaltet (Knopf "Demo ausprobieren" auf der
+Login-Seite). Die App setzt es beim Start und jede Nacht um 4:00 Uhr deutscher Zeit
+zurück. Im Log steht dann:
+
+```
+Demo-Konto zurückgesetzt (… Bewerbungen gelöscht, Beispieldaten neu angelegt)
+```
+
+Alle Besucher teilen sich das Konto. Steht dort etwas Unpassendes, hilft ein Neustart
+der App (`docker compose -f compose.prod.yaml restart app`), dann ist es sofort wieder
+im Ausgangszustand. Abschalten: `JOBTRACKER_DEMO_ENABLED=false` in `.env`, dann
+`docker compose -f compose.prod.yaml up -d`.
+
 ## Backups
 
 Der Dienst `backup` sichert die Datenbank einmal am Tag nach `./backups`
