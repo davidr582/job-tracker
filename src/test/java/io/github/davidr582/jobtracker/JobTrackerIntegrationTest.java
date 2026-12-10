@@ -3,6 +3,9 @@ package io.github.davidr582.jobtracker;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
+import io.github.davidr582.jobtracker.user.Role;
+import io.github.davidr582.jobtracker.user.UserAccount;
+import io.github.davidr582.jobtracker.user.UserAccountRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -19,6 +22,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -49,6 +53,12 @@ class JobTrackerIntegrationTest {
 
     @Autowired
     private MockMvcTester mvc;
+
+    @Autowired
+    private UserAccountRepository users;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     /** "Bearer eyJ..." des Nutzers, der im aktuellen Test angemeldet ist. */
     private String bearer;
@@ -305,6 +315,31 @@ class JobTrackerIntegrationTest {
                 .bodyJson().extractingPath("$.page.totalElements").isEqualTo(1);
     }
 
+    // ------------------------------------------------------------------ Admin
+
+    @Test
+    void adminEndpoint_401WithoutToken_403ForUsers_200ForAdmins() throws Exception {
+        assertThat(mvc.get().uri("/api/admin/users")).hasStatus(HttpStatus.UNAUTHORIZED);
+
+        // Normaler Nutzer: angemeldet, aber nicht berechtigt → 403 (nicht 404: Dass es
+        // einen Admin-Bereich gibt, ist kein Geheimnis. Geheim sind nur fremde Daten.)
+        assertThat(get("/api/admin/users"))
+                .hasStatus(HttpStatus.FORBIDDEN)
+                .bodyJson().extractingPath("$.title").isEqualTo("Zugriff verweigert");
+
+        // Admins kann man nicht über die API anlegen, darum direkt in die Datenbank
+        String adminEmail = uniqueEmail();
+        users.save(new UserAccount(adminEmail, passwordEncoder.encode("admin1234"), Role.ADMIN));
+        String admin = login(adminEmail, "admin1234");
+
+        assertThat(mvc.get().uri("/api/admin/users").header(HttpHeaders.AUTHORIZATION, admin))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$[*].email", emails -> assertThat(emails).asArray().contains(adminEmail))
+                .hasPathSatisfying("$[*].role", roles -> assertThat(roles).asArray().contains("ADMIN", "USER"))
+                .doesNotHavePath("$[0].passwordHash");
+    }
+
     // ------------------------------------------------------------------ Doku
 
     @Test
@@ -316,6 +351,7 @@ class JobTrackerIntegrationTest {
                 .hasPathSatisfying("$.paths", paths -> assertThat(paths).asMap().containsOnlyKeys(
                         "/api/applications",
                         "/api/applications/{id}",
+                        "/api/admin/users",
                         "/api/applications/{id}/status",
                         "/api/auth/login",
                         "/api/auth/me",
