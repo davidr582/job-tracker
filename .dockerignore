@@ -1,0 +1,17 @@
+# Was NICHT in den Docker-Build kopiert wird ("Build-Kontext").
+# Kleiner Kontext = schnellerer Build, und Secrets können nicht versehentlich
+# im Image landen.
+.git
+.github
+.idea
+.vscode
+target
+docs
+http
+*.md
+.env
+*.env
+Dockerfile
+compose*.yaml
+docker-compose.yml
+Caddyfile

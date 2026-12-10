@@ -1,4 +1,4 @@
-# Continuous Integration: baut das Projekt und führt alle Tests aus.
+# Continuous Integration: baut das Projekt, führt alle Tests aus und baut das Docker-Image.
 #
 # Läuft bei jedem Push auf main und bei jedem Pull Request. Das Ergebnis
 # (grüner Haken / rotes Kreuz) erscheint am Commit und im Pull Request.
@@ -49,3 +49,55 @@ jobs:
             target/surefire-reports/
             target/site/jacoco/
           retention-days: 14
+
+  # Docker-Image bauen. Läuft erst, wenn "build" grün ist.
+  #   Pull Request: nur bauen (prüft, dass das Dockerfile funktioniert)
+  #   main:         bauen UND nach ghcr.io/davidr582/job-tracker hochladen
+  image:
+    name: image
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Nur dieser Job darf Pakete (Images) schreiben, und nur mit dem
+    # automatischen GITHUB_TOKEN: Es gibt kein Passwort, das man stehlen könnte.
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v7
+
+      # Buildx: der moderne Docker-Builder, kann den Layer-Cache zwischen Läufen merken
+      - name: Docker Buildx einrichten
+        uses: docker/setup-buildx-action@v4
+
+      - name: Bei der GitHub Container Registry anmelden
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Namen für das Image: "latest" und "sha-abc1234" (der Commit).
+      # Über den Commit-Tag kann man jederzeit genau eine alte Version wieder starten.
+      - name: Image-Namen festlegen
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha
+
+      - name: Bauen (und auf main hochladen)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: GIT_REVISION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

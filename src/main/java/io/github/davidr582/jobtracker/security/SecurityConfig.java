@@ -61,6 +61,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/error").permitAll()
+                        // Betrieb: Docker und der Server fragen ohne Token, ob die App läuft.
+                        // Die übrigen Actuator-Endpunkte verraten Interna, darum nur für Admins.
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
                         // Nur für Admins
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         // Alles andere: nur mit gültigem Token

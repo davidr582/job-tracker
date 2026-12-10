@@ -5,7 +5,7 @@
 Eine REST-API (später mit Web-Oberfläche) zum Verwalten der eigenen Bewerbungen,
 gebaut mit Java und Spring Boot.
 
-> 🚧 Projekt im Aufbau – aktuell: **Etappe 5 (Domäne erweitern & Statistik)**
+> 🚧 Projekt im Aufbau – aktuell: **Etappe 6 (Docker & Deployment)**
 
 ## Lokal starten
 
@@ -44,6 +44,20 @@ Außerhalb der Profile `dev` und `test` startet die App nur mit diesen Umgebungs
 |---|---|
 | `JOBTRACKER_JWT_SECRET` | Schlüssel zum Signieren der Tokens, Base64, mindestens 32 Byte (z. B. `openssl rand -base64 32`) |
 | `JOBTRACKER_CORS_ALLOWED_ORIGINS` | optional: Adresse(n) des Frontends, kommagetrennt |
+
+## Mit Docker betreiben
+
+Der komplette Stack (PostgreSQL, App, Caddy mit automatischem HTTPS, tägliche Backups)
+startet mit einem Befehl:
+
+```bash
+cp .env.example .env                              # Werte eintragen
+docker compose -f compose.prod.yaml up -d --build
+```
+
+Das fertige Image baut die CI bei jedem Push auf `main`: `ghcr.io/davidr582/job-tracker`.
+Aktualisieren, Logs (JSON), Monitoring über Actuator, Backups und Wiederherstellung:
+siehe [`docs/betrieb.md`](docs/betrieb.md).
 
 ## Tests
 
@@ -93,13 +107,14 @@ enthält eine `version`. Wer sie beim Ändern mitschickt und inzwischen veraltet
 
 Erlaubte Statusübergänge: siehe [`ApplicationStatus.java`](src/main/java/io/github/davidr582/jobtracker/application/ApplicationStatus.java).
 
-## Geplanter Tech-Stack
+## Tech-Stack
 
 - Java 25 und Spring Boot 4
 - Spring Security (JWT, BCrypt)
 - PostgreSQL und Flyway
 - JUnit 5, Mockito, Testcontainers
-- Docker und GitHub Actions
+- Docker (Multi-Stage), Caddy, GitHub Actions, GitHub Container Registry
+- Actuator und Micrometer (Health, Prometheus-Metriken)
 
 ## Roadmap
 

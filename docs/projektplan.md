@@ -87,12 +87,12 @@ Fertig, wenn: alle CRUD-Endpunkte funktionieren, ungültige Eingaben 400 und unb
 
 ## Etappe 6: Docker & Deployment
 
-- [ ] Multi-Stage-Dockerfile oder Buildpacks
-- [ ] Compose für kompletten Stack, Konfiguration über Umgebungsvariablen
-- [ ] Actuator (Health, Metriken)
+- [x] Multi-Stage-Dockerfile oder Buildpacks
+- [x] Compose für kompletten Stack, Konfiguration über Umgebungsvariablen
+- [x] Actuator (Health, Metriken)
 - [ ] Hosting (Hetzner oder Fly.io/Railway), HTTPS mit Caddy
 - [ ] CI: Image bauen, nach GHCR pushen, automatisch deployen
-- [ ] `pg_dump`-Backup, JSON-Logs
+- [x] `pg_dump`-Backup, JSON-Logs
 
 ## Etappe 7: Frontend (Thymeleaf + htmx)
 

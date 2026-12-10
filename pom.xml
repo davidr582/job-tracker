@@ -49,6 +49,16 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
 		</dependency>
+		<!-- Actuator: Betriebs-Endpunkte wie /actuator/health (läuft die App?) und Metriken -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<!-- Stellt die Metriken zusätzlich im Prometheus-Format bereit (/actuator/prometheus) -->
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+		</dependency>
 		<!-- OpenAPI-Beschreibung (/v3/api-docs) und Swagger UI (/swagger-ui.html) -->
 		<dependency>
 			<groupId>org.springdoc</groupId>
@@ -120,6 +130,20 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+				<executions>
+					<!-- Schreibt Name, Version und Bauzeit in META-INF/build-info.properties.
+					     /actuator/info zeigt das an: So sieht man, welche Version gerade läuft. -->
+					<execution>
+						<goals>
+							<goal>build-info</goal>
+						</goals>
+						<configuration>
+							<!-- Maven setzt für reproduzierbare Builds eine feste Zeit (1980).
+							     Die wäre irreführend, darum lieber weglassen. -->
+							<time>off</time>
+						</configuration>
+					</execution>
+				</executions>
 			</plugin>
 			<!--
 				Mockito als Java-Agent laden. Ohne das "hängt" sich Mockito zur Laufzeit
