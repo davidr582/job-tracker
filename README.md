@@ -59,6 +59,10 @@ Das fertige Image baut die CI bei jedem Push auf `main`: `ghcr.io/davidr582/job-
 Aktualisieren, Logs (JSON), Monitoring über Actuator, Backups und Wiederherstellung:
 siehe [`docs/betrieb.md`](docs/betrieb.md).
 
+Jeder Merge nach `main` wird automatisch auf den Server ausgerollt (Backup vorher,
+automatisches Zurückrollen, wenn die neue Version nicht startet). Server einrichten,
+kostenlos auf Oracle Cloud "Always Free": siehe [`docs/deployment.md`](docs/deployment.md).
+
 ## Tests
 
 ```bash

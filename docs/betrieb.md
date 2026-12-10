@@ -44,7 +44,10 @@ getrennt weiter.
 Die CI baut nach jedem grünen Build auf `main` das Image und lädt es hoch:
 
 - `ghcr.io/davidr582/job-tracker:latest` – der neueste Stand von `main`
-- `ghcr.io/davidr582/job-tracker:sha-abc1234` – genau ein Commit (für Rollbacks)
+- `ghcr.io/davidr582/job-tracker:sha-<voller Commit-Hash>` – genau ein Commit (für Rollbacks)
+
+Beide Images gibt es für amd64 (Intel/AMD) und arm64 (ARM, z. B. Oracle-Gratis-Server);
+Docker nimmt automatisch das passende.
 
 Welche Version läuft, zeigt `GET /actuator/info` (`app.revision` = Git-Commit).
 
@@ -56,7 +59,9 @@ docker compose -f compose.prod.yaml up -d app    # App neu starten
 ```
 
 Flyway spielt neue Migrationen beim Start automatisch ein. Zurückrollen: in `.env`
-`APP_IMAGE=ghcr.io/davidr582/job-tracker:sha-<alter commit>` setzen und `up -d app`.
+`APP_IMAGE=ghcr.io/davidr582/job-tracker:sha-<alter Commit-Hash>` setzen und `up -d app`.
+Mit dem automatischen Deployment (siehe [`deployment.md`](deployment.md)) passiert das
+Zurückrollen von selbst, wenn die neue Version nicht healthy wird.
 Achtung: Migrationen werden dabei **nicht** rückgängig gemacht. Darum Migrationen
 immer so schreiben, dass auch die vorherige App-Version mit dem neuen Schema läuft
 (z. B. Spalten erst hinzufügen, erst ein Release später entfernen).
