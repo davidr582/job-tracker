@@ -15,6 +15,8 @@
 	<description>Bewerbungs-Tracker REST-API</description>
 	<properties>
 		<java.version>25</java.version>
+		<!-- Startwert für die JVM-Argumente der Tests. JaCoCo hängt sich hier später ein. -->
+		<argLine></argLine>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -49,10 +51,20 @@
 			<artifactId>postgresql</artifactId>
 			<scope>runtime</scope>
 		</dependency>
-		<!-- H2 nur noch für Tests (Profil "test"). In Etappe 3 ersetzt durch Testcontainers. -->
+		<!-- Testcontainers: startet für die Tests ein echtes PostgreSQL in Docker. -->
 		<dependency>
-			<groupId>com.h2database</groupId>
-			<artifactId>h2</artifactId>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-testcontainers</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-junit-jupiter</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-postgresql</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<dependency>
@@ -82,6 +94,33 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+			</plugin>
+			<!--
+				Mockito als Java-Agent laden. Ohne das "hängt" sich Mockito zur Laufzeit
+				selbst in die JVM ein, was neuere JDKs bald verbieten (die Warnung aus
+				den bisherigen Builds).
+				1. maven-dependency-plugin "properties" legt für jede Abhängigkeit eine
+				   Property mit dem Pfad zur JAR-Datei an, z. B. ${org.mockito:mockito-core:jar}.
+				2. Surefire (führt die Tests aus) übergibt diesen Pfad als -javaagent.
+				   @{argLine} übernimmt, was andere Plugins (JaCoCo) dort eintragen.
+			-->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<executions>
+					<execution>
+						<goals>
+							<goal>properties</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>
