@@ -52,6 +52,7 @@ public class CompanyService {
     @Transactional
     public CompanyResponse update(Long ownerId, Long id, CompanyRequest request) {
         Company company = getEntity(ownerId, id);
+        company.verifyVersion(request.version());
         String name = request.name().strip();
         if (repository.existsByOwnerIdAndNameIgnoreCaseAndIdNot(ownerId, name, id)) {
             throw new ConflictException("Eine Firma mit dem Namen '%s' existiert bereits".formatted(name));

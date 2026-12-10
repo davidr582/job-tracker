@@ -12,12 +12,16 @@ import org.hibernate.validator.constraints.URL;
  *
  * <p>Der Status fehlt hier absichtlich: Er unterliegt Regeln und wird nur über
  * {@code PATCH /api/applications/{id}/status} geändert.
+ *
+ * @param version die Version, die der Client zuletzt gelesen hat (Optimistic Locking).
+ *                Weicht sie ab: 409. Fehlt sie: keine Prüfung.
  */
 public record UpdateApplicationRequest(
         @NotBlank @Size(max = 255) String position,
         @NotNull Long companyId,
         @URL @Size(max = 2048) String jobUrl,
         @PastOrPresent LocalDate appliedOn,
-        @Size(max = 5000) String notes
+        @Size(max = 5000) String notes,
+        Long version
 ) {
 }

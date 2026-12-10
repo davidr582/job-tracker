@@ -125,7 +125,7 @@ public class JobApplicationController {
     @PatchMapping("/{id}/status")
     public ApplicationResponse changeStatus(@CurrentUserId Long userId, @PathVariable Long id,
                                             @Valid @RequestBody ChangeStatusRequest request) {
-        return service.changeStatus(userId, id, request.status());
+        return service.changeStatus(userId, id, request.status(), request.version());
     }
 
     @Operation(summary = "Bewerbung löschen")

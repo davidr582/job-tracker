@@ -78,6 +78,7 @@ public class JobApplicationService {
     @Transactional
     public ApplicationResponse update(Long ownerId, Long id, UpdateApplicationRequest request) {
         JobApplication entity = getOrThrow(ownerId, id);
+        entity.verifyVersion(request.version());
         Company company = companyService.getEntity(ownerId, request.companyId());
         JobApplicationMapper.updateEntity(entity, request, company);
         // saveAndFlush: Änderungen sofort in die Datenbank schreiben, damit
@@ -86,8 +87,9 @@ public class JobApplicationService {
     }
 
     @Transactional
-    public ApplicationResponse changeStatus(Long ownerId, Long id, ApplicationStatus target) {
+    public ApplicationResponse changeStatus(Long ownerId, Long id, ApplicationStatus target, Long expectedVersion) {
         JobApplication entity = getOrThrow(ownerId, id);
+        entity.verifyVersion(expectedVersion);
         entity.changeStatus(target, LocalDate.now(clock));
         return JobApplicationMapper.toResponse(repository.saveAndFlush(entity));
     }

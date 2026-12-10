@@ -19,7 +19,8 @@ public record ApplicationResponse(
         LocalDate appliedOn,
         String notes,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        Long version
 ) {
 
     public record CompanySummary(Long id, String name) {

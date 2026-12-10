@@ -48,6 +48,7 @@ final class JobApplicationMapper {
                 entity.getAppliedOn(),
                 entity.getNotes(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                entity.getVersion());
     }
 }

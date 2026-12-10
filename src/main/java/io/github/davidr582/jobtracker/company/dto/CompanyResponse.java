@@ -9,7 +9,8 @@ public record CompanyResponse(
         String website,
         String location,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        Long version
 ) {
 
     /** Statische "Fabrikmethode": eine kurze Alternative zu einer eigenen Mapper-Klasse. */
@@ -20,6 +21,7 @@ public record CompanyResponse(
                 company.getWebsite(),
                 company.getLocation(),
                 company.getCreatedAt(),
-                company.getUpdatedAt());
+                company.getUpdatedAt(),
+                company.getVersion());
     }
 }

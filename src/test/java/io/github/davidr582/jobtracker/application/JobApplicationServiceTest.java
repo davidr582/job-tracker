@@ -111,7 +111,7 @@ class JobApplicationServiceTest {
         when(repository.saveAndFlush(application)).thenReturn(application);
 
         ApplicationResponse response = service.update(OWNER, 7L,
-                new UpdateApplicationRequest("  Neu  ", 2L, null, TODAY.minusDays(1), null));
+                new UpdateApplicationRequest("  Neu  ", 2L, null, TODAY.minusDays(1), null, null));
 
         assertThat(response.position()).isEqualTo("Neu");
         assertThat(response.company().name()).isEqualTo("Neu AG");
@@ -127,7 +127,7 @@ class JobApplicationServiceTest {
         when(repository.findByIdAndOwnerId(7L, OWNER)).thenReturn(Optional.of(application));
         when(repository.saveAndFlush(application)).thenReturn(application);
 
-        ApplicationResponse response = service.changeStatus(OWNER, 7L, ApplicationStatus.APPLIED);
+        ApplicationResponse response = service.changeStatus(OWNER, 7L, ApplicationStatus.APPLIED, null);
 
         assertThat(response.status()).isEqualTo(ApplicationStatus.APPLIED);
         assertThat(response.appliedOn()).isEqualTo(TODAY);
@@ -138,7 +138,7 @@ class JobApplicationServiceTest {
         var application = new JobApplication("Dev", company, ApplicationStatus.ACCEPTED, null, TODAY, null);
         when(repository.findByIdAndOwnerId(7L, OWNER)).thenReturn(Optional.of(application));
 
-        assertThatThrownBy(() -> service.changeStatus(OWNER, 7L, ApplicationStatus.REJECTED))
+        assertThatThrownBy(() -> service.changeStatus(OWNER, 7L, ApplicationStatus.REJECTED, null))
                 .isInstanceOf(InvalidStatusTransitionException.class);
         verify(repository, never()).saveAndFlush(any());
     }

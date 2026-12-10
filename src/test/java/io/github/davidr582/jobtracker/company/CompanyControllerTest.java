@@ -34,7 +34,7 @@ class CompanyControllerTest {
     private CompanyService service;
 
     private static final CompanyResponse ACME = new CompanyResponse(1L, "ACME GmbH", null, "Berlin",
-            Instant.parse("2026-12-01T10:00:00Z"), Instant.parse("2026-12-01T10:00:00Z"));
+            Instant.parse("2026-12-01T10:00:00Z"), Instant.parse("2026-12-01T10:00:00Z"), 0L);
 
     @Test
     void findAll_returnsJsonArray() {

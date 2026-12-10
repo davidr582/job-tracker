@@ -151,6 +151,40 @@ class JobTrackerIntegrationTest {
                 .bodyJson().extractingPath("$.detail").isEqualTo("Unbekanntes Feld: 'gibtsNicht'");
     }
 
+    @Test
+    void optimisticLocking_versionIncreases_andStaleVersionGives409() throws Exception {
+        long companyId = idOf(send("POST", "/api/companies", """
+                {"name": "Version GmbH"}
+                """), HttpStatus.CREATED);
+        long applicationId = idOf(send("POST", "/api/applications", """
+                {"position": "Dev", "companyId": %d}
+                """.formatted(companyId)), HttpStatus.CREATED);
+        assertThat(get("/api/applications/" + applicationId)).bodyJson().extractingPath("$.version").isEqualTo(0);
+
+        // Statuswechsel mit passender Version → erlaubt, Version steigt auf 1
+        assertThat(send("PATCH", "/api/applications/" + applicationId + "/status", """
+                {"status": "APPLIED", "version": 0}
+                """)).hasStatusOk().bodyJson().extractingPath("$.version").isEqualTo(1);
+
+        // Ein zweiter Tab hat noch Version 0 im Formular → 409, nichts wird überschrieben
+        assertThat(send("PUT", "/api/applications/" + applicationId, """
+                {"position": "Überschrieben?", "companyId": %d, "version": 0}
+                """.formatted(companyId)))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .hasPathSatisfying("$.title", t -> assertThat(t).asString().isEqualTo("Zwischenzeitlich geändert"))
+                .hasPathSatisfying("$.currentVersion", v -> assertThat(v).asNumber().isEqualTo(1));
+        assertThat(get("/api/applications/" + applicationId)).bodyJson().extractingPath("$.position").isEqualTo("Dev");
+
+        // Firma genauso
+        assertThat(send("PUT", "/api/companies/" + companyId, """
+                {"name": "Version GmbH", "location": "Halle", "version": 7}
+                """)).hasStatus(HttpStatus.CONFLICT);
+        assertThat(send("PUT", "/api/companies/" + companyId, """
+                {"name": "Version GmbH", "location": "Halle", "version": 0}
+                """)).hasStatusOk().bodyJson().extractingPath("$.version").isEqualTo(1);
+    }
+
     // ------------------------------------------------------------------ Anmeldung
 
     @Test

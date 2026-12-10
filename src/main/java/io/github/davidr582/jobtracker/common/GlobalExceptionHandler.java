@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
@@ -62,6 +63,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         problem.setTitle(ex.title());
         ex.details().forEach(problem::setProperty);
+        return problem;
+    }
+
+    /**
+     * Zwei Anfragen haben DENSELBEN Datensatz fast gleichzeitig geändert: Beide
+     * haben Version 3 gelesen, die erste schreibt Version 4, beim UPDATE der zweiten
+     * passt "WHERE version = 3" nicht mehr. Hibernate wirft dann diese Exception.
+     * Für den Client ist das derselbe Fall wie {@link VersionConflictException}.
+     */
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ProblemDetail handleOptimisticLock(ObjectOptimisticLockingFailureException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT, "Der Datensatz wurde gerade gleichzeitig geändert. Bitte neu laden.");
+        problem.setTitle("Zwischenzeitlich geändert");
         return problem;
     }
 
