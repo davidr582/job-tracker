@@ -65,7 +65,7 @@ Fertig, wenn: alle CRUD-Endpunkte funktionieren, ungültige Eingaben 400 und unb
 - [x] JaCoCo, Ziel > 80 % in der Geschäftslogik
 - [x] GitHub Actions: `mvn verify` bei Push und PR, Build-Badge in README
 - [x] springdoc-openapi / Swagger-UI
-- [ ] Branch Protection: roter Test blockiert Merge
+- [x] Branch Protection: roter Test blockiert Merge
 
 ## Etappe 4: Benutzer & Sicherheit
 
