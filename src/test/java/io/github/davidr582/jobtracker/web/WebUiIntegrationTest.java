@@ -76,6 +76,13 @@ class WebUiIntegrationTest {
     // ------------------------------------------------------------------ Anmeldung
 
     @Test
+    void loginPage_withoutDemo_hasNoDemoButton() {
+        // Im Profil "test" ist das Demo-Konto aus (siehe DemoIntegrationTest für "an")
+        assertThat(mvc.get().uri("/login")).hasStatusOk().bodyText().doesNotContain("Demo ausprobieren");
+        assertThat(mvc.post().uri("/demo").with(csrf())).hasStatus4xxClientError();   // den Endpunkt gibt es dann nicht
+    }
+
+    @Test
     void protectedPage_redirectsToLogin_loginPageIsPublic() {
         assertThat(mvc.get().uri("/board")).hasStatus3xxRedirection().redirectedUrl().endsWith("/login");
         assertThat(mvc.get().uri("/login")).hasStatusOk().bodyText().contains("Anmelden");

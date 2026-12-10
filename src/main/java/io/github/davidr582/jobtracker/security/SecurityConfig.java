@@ -120,6 +120,8 @@ public class SecurityConfig {
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login", "/register", "/error").permitAll()
+                        // "Demo ausprobieren" (nur wenn eingeschaltet, sonst gibt es /demo gar nicht)
+                        .requestMatchers(HttpMethod.POST, "/demo").permitAll()
                         .requestMatchers("/webjars/**", "/css/**", "/js/**", "/favicon.ico", "/favicon.svg").permitAll()
                         .anyRequest().authenticated())
                 .formLogin(form -> form

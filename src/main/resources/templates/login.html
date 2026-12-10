@@ -22,6 +22,16 @@
             <button type="submit">Anmelden</button>
         </form>
         <p>Noch kein Konto? <a th:href="@{/register}">Registrieren</a></p>
+
+        <!-- Nur wenn jobtracker.demo.enabled=true -->
+        <section th:if="${demoEnabled}" class="demo">
+            <hr>
+            <p><strong>Nur mal umsehen?</strong> Das Demo-Konto ist mit Beispieldaten gefüllt.
+                Alle Besucher teilen es sich, und jede Nacht wird es zurückgesetzt.</p>
+            <form th:action="@{/demo}" method="post">
+                <button type="submit" class="secondary">Demo ausprobieren</button>
+            </form>
+        </section>
     </article>
 </main>
 </body>

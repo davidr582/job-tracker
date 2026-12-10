@@ -53,7 +53,7 @@
         if (kind === 'grouped') {
             // Höhe passend zur Zahl der Gruppen: Bei nur einer Quelle stünden die Balken
             // sonst verloren in einer großen Fläche.
-            canvas.parentElement.style.height = (5 + data.labels.length * 7) + 'rem';
+            canvas.parentElement.style.height = (4 + data.labels.length * 4.5) + 'rem';
         }
 
         var datasets = data.series.map(function (s, i) {

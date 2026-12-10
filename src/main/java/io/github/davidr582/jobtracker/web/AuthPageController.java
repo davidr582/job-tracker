@@ -5,7 +5,9 @@ import io.github.davidr582.jobtracker.auth.dto.RegisterRequest;
 import io.github.davidr582.jobtracker.common.BadRequestException;
 import io.github.davidr582.jobtracker.common.ConflictException;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -34,8 +36,10 @@ public class AuthPageController {
         return "redirect:/board";
     }
 
+    /** Zeigt den Knopf "Demo ausprobieren", wenn das Demo-Konto eingeschaltet ist. */
     @GetMapping("/login")
-    String login() {
+    String login(@Value("${jobtracker.demo.enabled}") boolean demoEnabled, Model model) {
+        model.addAttribute("demoEnabled", demoEnabled);
         return "login";
     }
 
