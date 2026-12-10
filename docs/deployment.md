@@ -98,6 +98,33 @@ In der Oracle-Konsole: *Compute → Instances → Create instance*
 
 Achte darauf, dass neben dem Shape **"Always Free-eligible"** steht.
 
+### Wenn alle Availability Domains "Out of capacity" melden
+
+Die Gratis-ARM-Server sind oft ausverkauft. Dann den zweiten Gratis-Typ nehmen:
+
+| Einstellung | Wert |
+|---|---|
+| Shape | *Change shape* → *Virtual machine* → *Specialty and previous generation* → **VM.Standard.E2.1.Micro** |
+| Image | wieder **Canonical Ubuntu 24.04** (Oracle wählt automatisch die Intel/AMD-Version) |
+
+Der Micro-Server ist klein (1/8 CPU-Kern, 1 GB RAM), reicht aber für die Demo. Lokal
+mit denselben Grenzen gemessen:
+
+| | |
+|---|---|
+| Start der App | 2 bis 4 Minuten (auf dem ARM-Server wenige Sekunden) |
+| Anfragen | nach dem Aufwärmen 0,3–0,7 s, die allererste deutlich länger |
+| Speicher | App ca. 300 MB, Datenbank ca. 90 MB, dazu 2 GB Swap aus cloud-init als Reserve |
+
+Healthcheck (5 Minuten Schonfrist) und `deploy.sh` (wartet bis zu 7 Minuten) sind
+darauf eingestellt. Wird später ein ARM-Server frei, kann man umziehen: neuen Server
+nach dieser Anleitung anlegen, Backup einspielen (siehe [`betrieb.md`](betrieb.md#backups)),
+DuckDNS auf die neue IP setzen, `DEPLOY_KNOWN_HOSTS` neu setzen.
+
+Hinweis: Auch beim Micro-Server gilt die Regel für untätige Server (CPU und Netzwerk
+7 Tage unter 20 %). Oracle kündigt das vorher per E-Mail an. Darum die Backups
+regelmäßig auf den eigenen PC holen (siehe unten).
+
 ## Schritt 5: Ports 80 und 443 öffnen
 
 Oracle hat eine zweite Firewall vor dem Server (die im Server öffnet cloud-init):

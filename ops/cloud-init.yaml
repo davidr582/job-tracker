@@ -3,7 +3,7 @@
 # Ersteinrichtung des Servers (Ubuntu 24.04), laeuft beim allerersten Start.
 #
 # Beim Anlegen der Instanz bei Oracle unter "Advanced options" -> "Management"
-# -> "Paste cloud-init script" einfuegen. Vorher unten DEPLOY_PUBLIC_KEY ersetzen
+# -> "Paste cloud-init script" einfuegen. Vorher unten den Platzhalter beim Benutzer "deploy" ersetzen
 # (siehe docs/deployment.md, Schritt 3).
 #
 # WICHTIG: Diese Datei enthaelt bewusst NUR einfache ASCII-Zeichen (keine Umlaute,
@@ -21,6 +21,12 @@ packages:
   - docker-compose-v2
   - unattended-upgrades  # installiert Sicherheitsupdates von selbst
   - fail2ban             # sperrt IPs, die SSH-Passwoerter durchprobieren
+
+# 2 GB Auslagerungsdatei ("Swap"): Reserve, falls der Arbeitsspeicher knapp wird.
+# Wichtig auf dem kleinsten Gratis-Server mit nur 1 GB RAM.
+swap:
+  filename: /swapfile
+  size: 2G
 
 users:
   - default              # "ubuntu" mit dem SSH-Schluessel aus der Oracle-Konsole (fuer dich)
@@ -44,6 +50,10 @@ write_files:
       APT::Periodic::Unattended-Upgrade "1";
       Unattended-Upgrade::Automatic-Reboot "true";
       Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+  # Swap nur im Notfall nutzen, sonst lieber den schnellen Arbeitsspeicher
+  - path: /etc/sysctl.d/99-swappiness.conf
+    content: |
+      vm.swappiness=10
   # Docker-Logs nicht unbegrenzt wachsen lassen (3 Dateien je 10 MB pro Container)
   - path: /etc/docker/daemon.json
     content: |

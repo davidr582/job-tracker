@@ -33,8 +33,9 @@ echo "==> Neue Version: $NEW_IMAGE (bisher: ${OLD_IMAGE:-keine})"
 set_image "$NEW_IMAGE"
 $COMPOSE pull app
 
-# --wait: compose wartet, bis alle Container "healthy" sind (oder bricht nach 3 Min. ab)
-if $COMPOSE up -d --remove-orphans --wait --wait-timeout 180; then
+# --wait: compose wartet, bis alle Container "healthy" sind, oder bricht nach 7 Min. ab
+# (auf dem kleinsten Gratis-Server braucht die App gut 4 Minuten zum Starten)
+if $COMPOSE up -d --remove-orphans --wait --wait-timeout 420; then
     # Falls sich das Caddyfile geändert hat: Caddy liest es ohne Neustart neu ein
     $COMPOSE exec -T caddy caddy reload --config /etc/caddy/Caddyfile
     docker image prune -f > /dev/null   # alte Images löschen, Platz sparen
@@ -47,6 +48,6 @@ $COMPOSE logs --tail 40 app >&2
 if [ -n "$OLD_IMAGE" ]; then
     echo "==> Zurück auf $OLD_IMAGE" >&2
     set_image "$OLD_IMAGE"
-    $COMPOSE up -d --wait --wait-timeout 180
+    $COMPOSE up -d --wait --wait-timeout 420
 fi
 exit 1

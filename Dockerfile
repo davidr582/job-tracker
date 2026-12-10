@@ -62,14 +62,19 @@ USER app
 EXPOSE 8080
 
 # Im Container immer das Profil "prod".
-# MaxRAMPercentage: Java nimmt sich bis zu 75 % des Speichers, den der Container
-# bekommt (statt eines festen -Xmx, der nicht zum Server passt).
+# MaxRAMPercentage: Der Heap (Platz für Java-Objekte) bekommt bis zu 60 % des
+# Speichers, den der Container hat, statt eines festen -Xmx, der nicht zum Server
+# passt. Die restlichen 40 % braucht Java selbst (Klassen, Threads, JIT-Compiler);
+# ist der Heap zu groß, beendet Docker den Container wegen Speichermangels.
 ENV SPRING_PROFILES_ACTIVE=prod \
-    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
+    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60"
 
 # Docker fragt alle 30 s nach, ob die App noch lebt. "docker ps" zeigt dann
 # "healthy" oder "unhealthy". wget ist in Alpine eingebaut.
-HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
+# start-period: So lange zählen Fehlschläge nicht. Auf einem sehr kleinen Server
+# (1/8 CPU-Kern) braucht der Start gut 4 Minuten, darum 5 Minuten Schonfrist.
+# Sobald ein Check klappt, ist die App sofort "healthy", auch vorher.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=300s --retries=3 \
     CMD wget -q -O /dev/null http://localhost:8080/actuator/health/liveness || exit 1
 
 ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]
