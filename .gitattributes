@@ -4,6 +4,9 @@
 # CI-Pipeline (Linux) dieselben Dateien.
 * text=auto eol=lf
 
+# Das Maven-Wrapper-Skript für Linux/macOS muss LF haben (sonst "bad interpreter").
+/mvnw text eol=lf
+
 # Windows-Skripte brauchen CRLF, sonst funktionieren sie unter Windows nicht richtig.
 *.cmd text eol=crlf
 *.bat text eol=crlf
