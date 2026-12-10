@@ -1,0 +1,38 @@
+/* Eigene Ergänzungen zu Pico CSS. Pico gestaltet normale HTML-Elemente schon selbst,
+   hier steht nur, was darüber hinausgeht. */
+
+.narrow { max-width: 32rem; }
+.brand { text-decoration: none; }
+form.inline { display: inline; margin: 0; }
+button.small, a.small[role="button"] { padding: 0.25rem 0.6rem; font-size: 0.85rem; width: auto; margin: 0; }
+
+.notice { padding: 0.75rem 1rem; border-radius: var(--pico-border-radius); background: var(--pico-muted-border-color); }
+.notice.error { background: #fdecea; color: #8a1c13; }
+.notice.success { background: #e8f5e9; color: #1b5e20; }
+.field-error { color: var(--pico-del-color); }
+
+/* ---------- Kanban-Board ---------- */
+/* Spalten nebeneinander; auf schmalen Bildschirmen seitlich scrollen */
+.board {
+    display: grid;
+    /* 6 Spalten: 5 aktive Status + "Abgeschlossen" (siehe BoardController.ACTIVE) */
+    grid-template-columns: repeat(6, minmax(9.5rem, 1fr));
+    gap: 1rem;
+    overflow-x: auto;
+    padding-bottom: 1rem;
+}
+.column { background: var(--pico-card-sectioning-background-color); border-radius: var(--pico-border-radius); padding: 0.75rem; }
+.column h2 { font-size: 1rem; display: flex; justify-content: space-between; margin-bottom: 0.75rem; }
+.count { color: var(--pico-muted-color); }
+.card { margin: 0 0 0.75rem; padding: 0.75rem; }
+.card > a { text-decoration: none; font-size: 0.95rem; }
+/* Lange deutsche Wörter mit Bindestrich umbrechen (nutzt lang="de" der Seite) */
+.card { hyphens: auto; overflow-wrap: break-word; }
+.card select { margin: 0.5rem 0 0; padding: 0.3rem 0.5rem; font-size: 0.85rem; }
+.muted { color: var(--pico-muted-color); font-size: 0.85rem; }
+.tags { list-style: none; padding: 0; margin: 0.4rem 0 0; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.tags li { list-style: none; margin: 0; font-size: 0.75rem; padding: 0.05rem 0.45rem; border-radius: 1rem; background: var(--pico-muted-border-color); }
+mark { font-size: 0.75rem; }
+.status-ACCEPTED { background: #c8e6c9; }
+.status-REJECTED { background: #ffcdd2; }
+.status-WITHDRAWN { background: #e0e0e0; }
