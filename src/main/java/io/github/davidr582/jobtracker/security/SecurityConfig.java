@@ -1,9 +1,14 @@
 package io.github.davidr582.jobtracker.security;
 
+import java.time.Duration;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -13,6 +18,9 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
@@ -29,6 +37,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  * Server-Instanzen nebeneinander betreiben, und ein Neustart meldet niemanden ab.
  */
 @Configuration
+@EnableConfigurationProperties(CorsProperties.class)
 public class SecurityConfig {
 
     @Bean
@@ -41,6 +50,10 @@ public class SecurityConfig {
                 // Cookies, sondern einen Header, den ein fremder Browser-Tab nicht
                 // mitschicken kann. Darum ist CSRF hier überflüssig.
                 .csrf(AbstractHttpConfigurer::disable)
+                // CORS-Regeln aus dem Bean corsConfigurationSource unten. Spring Security
+                // beantwortet damit auch die "Preflight"-Anfragen (siehe dort), noch
+                // bevor ein Token verlangt wird.
+                .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         // Ohne Token erreichbar: Registrieren, Login, API-Doku und die
@@ -80,6 +93,33 @@ public class SecurityConfig {
     AccessDeniedHandler accessDeniedHandler(
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
         return (request, response, exception) -> resolver.resolveException(request, response, null, exception);
+    }
+
+    /**
+     * <b>CORS (Cross-Origin Resource Sharing).</b> Ein Browser lässt JavaScript von
+     * {@code http://localhost:5173} (Frontend) nur dann mit {@code http://localhost:8080}
+     * (API) sprechen, wenn die API das ausdrücklich erlaubt. Bei Anfragen mit dem
+     * Authorization-Header fragt der Browser vorher mit {@code OPTIONS} nach
+     * ("Preflight"): "Darf ich POST mit diesem Header schicken?" Die Antwort kommt aus
+     * dieser Konfiguration.
+     *
+     * <p>CORS schützt die Nutzer im Browser, nicht die API selbst. Mit curl oder
+     * Postman kann man die API trotzdem aufrufen. Dafür gibt es die Tokens.
+     */
+    @Bean
+    CorsConfigurationSource corsConfigurationSource(CorsProperties properties) {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(properties.allowedOrigins());
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
+        // Ohne diese Zeile könnte das Frontend den Location-Header nach einem POST nicht lesen.
+        config.setExposedHeaders(List.of(HttpHeaders.LOCATION));
+        // Der Browser darf sich die Preflight-Antwort eine Stunde lang merken.
+        config.setMaxAge(Duration.ofHours(1));
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", config);
+        return source;
     }
 
     /**

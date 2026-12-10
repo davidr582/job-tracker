@@ -340,6 +340,46 @@ class JobTrackerIntegrationTest {
                 .doesNotHavePath("$[0].passwordHash");
     }
 
+    // ------------------------------------------------------------------ CORS
+
+    @Test
+    void cors_preflightFromAllowedOrigin_isAccepted() {
+        // So fragt der Browser vor einem POST mit Token nach: ohne Token, mit OPTIONS
+        MvcTestResult preflight = mvc.options().uri("/api/applications")
+                .header(HttpHeaders.ORIGIN, "http://localhost:5173")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization, content-type")
+                .exchange();
+
+        assertThat(preflight)
+                .hasStatusOk()
+                .hasHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:5173");
+        assertThat(preflight.getResponse().getHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS))
+                .containsIgnoringCase("authorization");
+    }
+
+    @Test
+    void cors_actualRequest_exposesLocationHeader() {
+        assertThat(mvc.post().uri("/api/companies")
+                .header(HttpHeaders.ORIGIN, "http://localhost:5173")
+                .header(HttpHeaders.AUTHORIZATION, bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"name": "Cors GmbH"}
+                        """))
+                .hasStatus(HttpStatus.CREATED)
+                .hasHeader(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "Location");
+    }
+
+    @Test
+    void cors_preflightFromForeignOrigin_isRejected() {
+        assertThat(mvc.options().uri("/api/applications")
+                .header(HttpHeaders.ORIGIN, "https://boese.example")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST"))
+                .hasStatus(HttpStatus.FORBIDDEN)
+                .doesNotContainHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN);
+    }
+
     // ------------------------------------------------------------------ Doku
 
     @Test
