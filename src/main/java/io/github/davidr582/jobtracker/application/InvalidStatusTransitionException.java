@@ -1,6 +1,7 @@
 package io.github.davidr582.jobtracker.application;
 
 import io.github.davidr582.jobtracker.common.ConflictException;
+import java.io.Serial;
 import java.util.Map;
 
 /**
@@ -9,6 +10,9 @@ import java.util.Map;
  * ein Client (z. B. ein Frontend) sinnvolle Optionen anbieten kann.
  */
 public class InvalidStatusTransitionException extends ConflictException {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private final ApplicationStatus from;
     private final ApplicationStatus to;

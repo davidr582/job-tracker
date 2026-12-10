@@ -1,5 +1,6 @@
 package io.github.davidr582.jobtracker.token;
 
+import java.io.Serial;
 import java.util.Collection;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
@@ -12,6 +13,9 @@ import org.springframework.security.core.GrantedAuthority;
  * Token spricht.
  */
 public class ApiTokenAuthentication extends AbstractAuthenticationToken {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private final ApiTokenPrincipal principal;
 

@@ -190,6 +190,21 @@
 				</executions>
 			</plugin>
 			<!--
+				Der Compiler meldet alle Warnungen (-Xlint:all), nicht nur die wenigen
+				Standard-Warnungen. Ausnahme "processing": meldet nur, dass kein
+				Annotation-Processor die Annotationen von Bibliotheken verarbeitet, harmlos.
+			-->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<configuration>
+					<showWarnings>true</showWarnings>
+					<compilerArgs>
+						<arg>-Xlint:all,-processing</arg>
+					</compilerArgs>
+				</configuration>
+			</plugin>
+			<!--
 				Mockito als Java-Agent laden. Ohne das "hängt" sich Mockito zur Laufzeit
 				selbst in die JVM ein, was neuere JDKs bald verbieten (die Warnung aus
 				den bisherigen Builds).

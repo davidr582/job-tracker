@@ -1,5 +1,6 @@
 package io.github.davidr582.jobtracker.common;
 
+import java.io.Serial;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -10,6 +11,9 @@ import java.util.Map;
  * geändert. Neu laden?" reagieren, statt fremde Änderungen zu überschreiben.
  */
 public class VersionConflictException extends ConflictException {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private final Long sentVersion;
     private final Long currentVersion;
