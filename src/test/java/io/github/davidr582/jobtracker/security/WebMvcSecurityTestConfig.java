@@ -4,6 +4,9 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import io.github.davidr582.jobtracker.common.ClockConfig;
+import io.github.davidr582.jobtracker.token.ApiTokenService;
+import java.util.Optional;
+import org.mockito.Mockito;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.MockMvcBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -24,6 +27,17 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 public class WebMvcSecurityTestConfig {
 
     public static final long USER_ID = 1L;
+
+    /**
+     * Die SecurityConfig braucht auch den Service für API-Tokens. Im WebMvcTest gibt es
+     * keine Datenbank, darum kennt dieser hier einfach kein einziges Token.
+     */
+    @Bean
+    ApiTokenService apiTokenService() {
+        ApiTokenService noTokens = Mockito.mock(ApiTokenService.class);
+        Mockito.when(noTokens.authenticate(Mockito.anyString())).thenReturn(Optional.empty());
+        return noTokens;
+    }
 
     @Bean
     MockMvcBuilderCustomizer authenticateAsTestUser() {

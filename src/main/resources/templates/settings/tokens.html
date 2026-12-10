@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('API-Tokens')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav}"></header>
+<main class="container narrow-wide">
+    <h1>API-Tokens</h1>
+    <p>
+        Mit einem API-Token kann ein Programm, z. B. ein Agent, der deine Mails liest,
+        in deinem Namen mit dem Job-Tracker sprechen, ohne dein Passwort zu kennen.
+        Jedes Token darf nur, was du unten anhakst, läuft automatisch ab und lässt sich
+        jederzeit widerrufen.
+    </p>
+
+    <p th:if="${error}" class="notice error" role="alert" th:text="${error}"></p>
+    <p th:if="${success}" class="notice success" role="status" th:text="${success}"></p>
+
+    <!-- Das neue Token: nur genau jetzt sichtbar -->
+    <article th:if="${newToken}" class="new-token" aria-labelledby="new-token-title">
+        <h2 id="new-token-title">Token „<span th:text="${newTokenName}"></span>“ angelegt</h2>
+        <p><strong>Jetzt kopieren:</strong> Das Token wird nur dieses eine Mal angezeigt.
+            Gespeichert ist nur ein Fingerabdruck davon, auch wir können es nicht wiederherstellen.</p>
+        <div class="copy-row">
+            <code id="new-token" th:text="${newToken}"></code>
+            <button type="button" class="small" data-copy="#new-token">Kopieren</button>
+        </div>
+        <p class="muted">Benutzung: <code>Authorization: Bearer &lt;Token&gt;</code>, Details in
+            <a href="https://github.com/davidr582/job-tracker/blob/main/docs/mail-agent.md"
+               target="_blank" rel="noopener noreferrer">docs/mail-agent.md</a>.</p>
+    </article>
+
+    <p th:if="${demo}" class="notice">
+        Im Demo-Konto kann man keine Tokens anlegen, weil sich alle Besucher dieses Konto teilen.
+        Registriere dich mit einem eigenen Konto, um es auszuprobieren.
+    </p>
+
+    <form th:unless="${demo}" th:object="${form}" th:action="@{/settings/tokens}" method="post">
+        <h2>Neues Token</h2>
+        <div class="grid">
+            <label>Name
+                <input type="text" th:field="*{name}" required maxlength="100" placeholder="z. B. Mail-Agent">
+            </label>
+            <label>Gültig für
+                <select th:field="*{validDays}">
+                    <option th:each="d : ${validityDays}" th:value="${d}"
+                            th:text="${d == 365} ? '1 Jahr' : ${d} + ' Tage'"></option>
+                </select>
+            </label>
+        </div>
+        <fieldset>
+            <legend>Berechtigungen</legend>
+            <label th:each="scope : ${allScopes}">
+                <input type="checkbox" th:field="*{scopes}" th:value="${scope}">
+                <span th:text="${scope.description()}"></span>
+                <code class="muted" th:text="${scope.value()}"></code>
+            </label>
+        </fieldset>
+        <button type="submit">Token anlegen</button>
+    </form>
+
+    <h2>Deine Tokens</h2>
+    <p th:if="${tokens.isEmpty()}" class="muted">Noch keine Tokens.</p>
+    <div class="table-scroll" th:unless="${tokens.isEmpty()}">
+        <table>
+            <thead><tr><th>Name</th><th>Token</th><th>Berechtigungen</th><th>Läuft ab</th>
+                <th>Zuletzt benutzt</th><th><span class="visually-hidden">Aktion</span></th></tr></thead>
+            <tbody>
+            <tr th:each="t : ${tokens}">
+                <td th:text="${t.name()}"></td>
+                <td><code th:text="${t.prefix()} + '…'"></code></td>
+                <td>
+                    <ul class="tags">
+                        <li th:each="s : ${t.scopes()}" th:text="${s.value()}"></li>
+                    </ul>
+                </td>
+                <td>
+                    <mark th:if="${t.expired()}" class="status-REJECTED">abgelaufen</mark>
+                    <span th:unless="${t.expired()}" th:text="${@uiFormat.dateTime(t.expiresAt())}"></span>
+                </td>
+                <td th:text="${t.lastUsedAt()} ? ${@uiFormat.dateTime(t.lastUsedAt())} : 'noch nie'"></td>
+                <td>
+                    <form th:action="@{/settings/tokens/{id}/revoke(id=${t.id()})}" method="post" class="inline"
+                          th:attr="data-confirm='Token „' + ${t.name()} + '“ widerrufen? Programme, die es benutzen, werden sofort ausgesperrt.'">
+                        <button type="submit" class="secondary outline small danger">Widerrufen</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>

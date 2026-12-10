@@ -33,3 +33,21 @@ document.addEventListener("htmx:confirm", (event) => {
         }
     }
 });
+
+// "Kopieren"-Knopf: <button data-copy="#element-id"> kopiert den Text des Elements
+// in die Zwischenablage und bestätigt das kurz auf dem Knopf.
+document.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-copy]");
+    const source = button && document.querySelector(button.dataset.copy);
+    if (!source) {
+        return;
+    }
+    try {
+        await navigator.clipboard.writeText(source.textContent.trim());
+        button.textContent = "Kopiert ✓";
+    } catch {
+        // Ohne Zugriff auf die Zwischenablage (z. B. ohne HTTPS): Text markieren zum Selbstkopieren
+        window.getSelection().selectAllChildren(source);
+        button.textContent = "Markiert – Strg+C";
+    }
+});

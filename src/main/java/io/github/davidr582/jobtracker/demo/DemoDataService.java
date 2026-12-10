@@ -101,6 +101,8 @@ public class DemoDataService {
         // ON DELETE CASCADE dran und verschwinden in der Datenbank gleich mit.
         int deleted = jdbc.sql("DELETE FROM job_application WHERE owner_id = ?").param(owner).update();
         jdbc.sql("DELETE FROM company WHERE owner_id = ?").param(owner).update();
+        // Tokens kann man im Demo-Konto zwar nicht anlegen; sicher ist sicher.
+        jdbc.sql("DELETE FROM api_token WHERE owner_id = ?").param(owner).update();
 
         createSampleData(owner, LocalDate.now(clock.withZone(ZONE)));
         log.info("Demo-Konto zurückgesetzt ({} Bewerbungen gelöscht, Beispieldaten neu angelegt)", deleted);
