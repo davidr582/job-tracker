@@ -105,7 +105,7 @@ Die Gratis-ARM-Server sind oft ausverkauft. Dann den zweiten Gratis-Typ nehmen:
 | Einstellung | Wert |
 |---|---|
 | Shape | *Change shape* → *Virtual machine* → *Specialty and previous generation* → **VM.Standard.E2.1.Micro** |
-| Image | wieder **Canonical Ubuntu 24.04** (Oracle wählt automatisch die Intel/AMD-Version) |
+| Image | **Canonical Ubuntu 24.04 Minimal** (das normale Ubuntu-Image verlangt mehr als 1 GB RAM und ist für diesen Shape gesperrt). Erst das Image wechseln, dann den Shape: Ein ARM-Image ("aarch64") passt nicht zu einem AMD-Shape. |
 
 Der Micro-Server ist klein (1/8 CPU-Kern, 1 GB RAM), reicht aber für die Demo. Lokal
 mit denselben Grenzen gemessen:

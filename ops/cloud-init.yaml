@@ -1,6 +1,6 @@
 #cloud-config
 # =====================================================================
-# Ersteinrichtung des Servers (Ubuntu 24.04), laeuft beim allerersten Start.
+# Ersteinrichtung des Servers (Ubuntu 24.04 oder 24.04 Minimal), laeuft beim allerersten Start.
 #
 # Beim Anlegen der Instanz bei Oracle unter "Advanced options" -> "Management"
 # -> "Paste cloud-init script" einfuegen. Vorher unten den Platzhalter beim Benutzer "deploy" ersetzen
@@ -21,6 +21,9 @@ packages:
   - docker-compose-v2
   - unattended-upgrades  # installiert Sicherheitsupdates von selbst
   - fail2ban             # sperrt IPs, die SSH-Passwoerter durchprobieren
+  # Fehlen im "Minimal"-Image (noetig fuer den 1-GB-Server E2.1.Micro):
+  - iptables-persistent  # speichert die Firewall-Regeln dauerhaft (netfilter-persistent)
+  - openssl              # erzeugt in docs/deployment.md Schritt 8 die Passwoerter
 
 # 2 GB Auslagerungsdatei ("Swap"): Reserve, falls der Arbeitsspeicher knapp wird.
 # Wichtig auf dem kleinsten Gratis-Server mit nur 1 GB RAM.
