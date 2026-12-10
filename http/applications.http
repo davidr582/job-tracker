@@ -19,6 +19,10 @@ Authorization: Bearer {{token}}
 GET {{baseUrl}}?status=INTERVIEW&appliedFrom=2026-11-01&appliedTo=2026-12-31&page=0&size=10&sort=appliedOn,desc
 Authorization: Bearer {{token}}
 
+### Nach Quelle und Tag filtern (Groß-/Kleinschreibung egal) → 200
+GET {{baseUrl}}?source=LINKEDIN&tag=Java
+Authorization: Bearer {{token}}
+
 ### Sortieren nach Firmenname → 200
 GET {{baseUrl}}?sort=company.name,asc
 Authorization: Bearer {{token}}
@@ -31,8 +35,10 @@ Content-Type: application/json
 {
   "position": "Junior Java Developer",
   "companyId": 1,
+  "source": "LINKEDIN",
   "jobUrl": "https://example.com/jobs/123",
-  "notes": "Über LinkedIn gefunden"
+  "notes": "Über LinkedIn gefunden",
+  "tags": ["java", "remote"]
 }
 
 > {% client.global.set("id", response.body.id); %}
@@ -55,6 +61,10 @@ Content-Type: application/json
 
 { "status": "INTERVIEW" }
 
+### Statusverlauf (wann wurde was geändert) → 200
+GET {{baseUrl}}/{{id}}/history
+Authorization: Bearer {{token}}
+
 ### Bewerbung ersetzen (ohne Status, der geht nur über PATCH) → 200
 PUT {{baseUrl}}/{{id}}
 Authorization: Bearer {{token}}
@@ -64,8 +74,10 @@ Content-Type: application/json
   "position": "Junior Java Developer",
   "companyId": 1,
   "jobUrl": "https://example.com/jobs/123",
+  "source": "LINKEDIN",
   "appliedOn": "2026-12-01",
-  "notes": "Erstes Gespräch am 15.12."
+  "notes": "Erstes Gespräch am 15.12.",
+  "tags": ["java", "remote", "spring"]
 }
 
 ### Bewerbung löschen → 204 No Content
@@ -83,6 +95,14 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "status": "APPLIED" }
+
+### Veraltete version (jemand anderes hat inzwischen geändert) → 409
+### Die aktuelle version steht in jeder Antwort; hier absichtlich eine alte.
+PATCH {{baseUrl}}/1/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "SCREENING", "version": -1 }
 
 ### Unbekannte ID → 404
 GET {{baseUrl}}/999999

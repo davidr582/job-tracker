@@ -2,7 +2,10 @@ package io.github.davidr582.jobtracker.application;
 
 import io.github.davidr582.jobtracker.common.AuditableEntity;
 import io.github.davidr582.jobtracker.company.Company;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -12,8 +15,21 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
+import org.hibernate.annotations.BatchSize;
 
 /**
  * Eine Bewerbung, so wie sie in der Datenbank gespeichert wird (JPA-Entity).
@@ -63,6 +79,43 @@ public class JobApplication extends AuditableEntity {
     @Column(length = 5000)
     private String notes;
 
+    @Enumerated(EnumType.STRING)
+    @Column(length = 30)
+    private ApplicationSource source;
+
+    /**
+     * Tags als einfache Strings: {@code @ElementCollection} speichert sie in einer
+     * eigenen Tabelle, ohne dass "Tag" eine eigene Entity mit ID sein muss.
+     *
+     * <p><b>{@code @BatchSize} gegen N+1:</b> Die Tags sind LAZY. Zeigt eine Seite 20
+     * Bewerbungen samt Tags an, bräuchte Hibernate sonst 20 einzelne Abfragen.
+     * Mit BatchSize lädt es beim ersten Zugriff die Tags von bis zu 50 Bewerbungen
+     * auf einmal ({@code ... WHERE application_id IN (?, ?, ...)}).
+     *
+     * <p>Warum nicht wie bei der Firma per {@code @EntityGraph} mitladen? Eine
+     * Collection per JOIN mitzuladen vervielfacht die Zeilen. Dann kann die Datenbank
+     * nicht mehr richtig "Seite 2 mit 20 Einträgen" liefern, und Hibernate würde
+     * ALLE Zeilen laden und im Speicher blättern.
+     */
+    @ElementCollection
+    @CollectionTable(name = "job_application_tag", joinColumns = @JoinColumn(name = "application_id"))
+    @Column(name = "tag", length = 50, nullable = false)
+    @BatchSize(size = 50)
+    private Set<String> tags = new HashSet<>();
+
+    /**
+     * 1:n zur Historie. {@code mappedBy}: Die Fremdschlüsselspalte gehört der
+     * StatusChange-Tabelle, hier ist nur die "Rückrichtung".
+     *
+     * <p>{@code cascade = ALL}: Neue Einträge werden zusammen mit der Bewerbung
+     * gespeichert, und beim Löschen der Bewerbung verschwinden sie mit.
+     * Die Liste ist LAZY (Standard bei Collections): Sie wird nur geladen, wenn
+     * jemand sie wirklich liest.
+     */
+    @OneToMany(mappedBy = "application", cascade = CascadeType.ALL)
+    @OrderBy("changedAt ASC, id ASC")
+    private List<StatusChange> statusChanges = new ArrayList<>();
+
     protected JobApplication() {
     }
 
@@ -86,20 +139,60 @@ public class JobApplication extends AuditableEntity {
      * niemand den Status an den Regeln vorbei ändern: Es gibt bewusst keinen
      * setStatus().
      *
-     * @param today wird übergeben statt LocalDate.now() aufzurufen, damit Tests
-     *              ein festes Datum verwenden können
+     * <p>Jeder echte Wechsel landet automatisch in der Historie. Weil das hier
+     * passiert und nicht im Service, kann kein Wechsel "vergessen" werden.
+     *
+     * @param clock wird übergeben statt Instant.now() aufzurufen, damit Tests eine
+     *              feste Uhrzeit verwenden können
      */
-    public void changeStatus(ApplicationStatus target, LocalDate today) {
+    public void changeStatus(ApplicationStatus target, Clock clock) {
         if (target == status) {
-            return; // nichts zu tun, kein Fehler
+            return; // nichts zu tun, kein Fehler, kein Historien-Eintrag
         }
         if (!status.canTransitionTo(target)) {
             throw new InvalidStatusTransitionException(status, target);
         }
         if (status == ApplicationStatus.WISHLIST && target == ApplicationStatus.APPLIED && appliedOn == null) {
-            appliedOn = today;
+            appliedOn = LocalDate.now(clock);
         }
+        statusChanges.add(new StatusChange(this, status, target, clock.instant()));
         status = target;
+    }
+
+    public ApplicationSource getSource() {
+        return source;
+    }
+
+    public void setSource(ApplicationSource source) {
+        this.source = source;
+    }
+
+    /** Die Tags, alphabetisch sortiert und nur lesbar. Ändern über {@link #replaceTags}. */
+    public SortedSet<String> getTags() {
+        return Collections.unmodifiableSortedSet(new TreeSet<>(tags));
+    }
+
+    /**
+     * Ersetzt alle Tags. Sie werden vereinheitlicht ("  Remote " → "remote"), damit
+     * der Filter ?tag=remote auch "Remote" findet. Doppelte fallen dabei weg.
+     *
+     * <p>Wir ändern die vorhandene Menge (clear + add), statt eine neue zuzuweisen:
+     * Hibernate verfolgt die Änderungen an SEINER Menge und schreibt nur das Nötige.
+     */
+    public void replaceTags(Collection<String> newTags) {
+        tags.clear();
+        if (newTags != null) {
+            newTags.stream().map(JobApplication::normalizeTag).forEach(tags::add);
+        }
+    }
+
+    public static String normalizeTag(String tag) {
+        return tag.strip().toLowerCase(Locale.ROOT);
+    }
+
+    /** Die Historie, älteste zuerst. Nur lesbar, Einträge entstehen über changeStatus. */
+    public List<StatusChange> getStatusChanges() {
+        return Collections.unmodifiableList(statusChanges);
     }
 
     public Long getId() {

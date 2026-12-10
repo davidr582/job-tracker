@@ -95,6 +95,14 @@ class JobTrackerIntegrationTest {
         // 5. Zurück zu WISHLIST ist verboten → 409
         assertThat(changeStatus(applicationId, "WISHLIST")).hasStatus(HttpStatus.CONFLICT);
 
+        // 5b. Die Historie kennt beide erlaubten Wechsel, aber nicht den verbotenen
+        assertThat(get("/api/applications/" + applicationId + "/history"))
+                .hasStatusOk()
+                .bodyJson()
+                .hasPathSatisfying("$[*].to", to -> assertThat(to).asArray().containsExactly("APPLIED", "INTERVIEW"))
+                .hasPathSatisfying("$[0].from", from -> assertThat(from).asString().isEqualTo("WISHLIST"))
+                .hasPathSatisfying("$[0].changedAt", at -> assertThat(at).asString().isEqualTo("2026-12-10T10:00:00Z"));
+
         // 6. Filter findet die Bewerbung
         assertThat(get("/api/applications?status=INTERVIEW&companyId=" + companyId))
                 .hasStatusOk()
@@ -149,6 +157,237 @@ class JobTrackerIntegrationTest {
         assertThat(get("/api/applications?sort=gibtsNicht"))
                 .hasStatus(HttpStatus.BAD_REQUEST)
                 .bodyJson().extractingPath("$.detail").isEqualTo("Unbekanntes Feld: 'gibtsNicht'");
+    }
+
+    @Test
+    void optimisticLocking_versionIncreases_andStaleVersionGives409() throws Exception {
+        long companyId = idOf(send("POST", "/api/companies", """
+                {"name": "Version GmbH"}
+                """), HttpStatus.CREATED);
+        long applicationId = idOf(send("POST", "/api/applications", """
+                {"position": "Dev", "companyId": %d}
+                """.formatted(companyId)), HttpStatus.CREATED);
+        assertThat(get("/api/applications/" + applicationId)).bodyJson().extractingPath("$.version").isEqualTo(0);
+
+        // Statuswechsel mit passender Version → erlaubt, Version steigt auf 1
+        assertThat(send("PATCH", "/api/applications/" + applicationId + "/status", """
+                {"status": "APPLIED", "version": 0}
+                """)).hasStatusOk().bodyJson().extractingPath("$.version").isEqualTo(1);
+
+        // Ein zweiter Tab hat noch Version 0 im Formular → 409, nichts wird überschrieben
+        assertThat(send("PUT", "/api/applications/" + applicationId, """
+                {"position": "Überschrieben?", "companyId": %d, "version": 0}
+                """.formatted(companyId)))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .hasPathSatisfying("$.title", t -> assertThat(t).asString().isEqualTo("Zwischenzeitlich geändert"))
+                .hasPathSatisfying("$.currentVersion", v -> assertThat(v).asNumber().isEqualTo(1));
+        assertThat(get("/api/applications/" + applicationId)).bodyJson().extractingPath("$.position").isEqualTo("Dev");
+
+        // Firma genauso
+        assertThat(send("PUT", "/api/companies/" + companyId, """
+                {"name": "Version GmbH", "location": "Halle", "version": 7}
+                """)).hasStatus(HttpStatus.CONFLICT);
+        assertThat(send("PUT", "/api/companies/" + companyId, """
+                {"name": "Version GmbH", "location": "Halle", "version": 0}
+                """)).hasStatusOk().bodyJson().extractingPath("$.version").isEqualTo(1);
+    }
+
+    @Test
+    void sourceAndTags_canBeSetFilteredAndCounted() throws Exception {
+        long companyId = idOf(send("POST", "/api/companies", """
+                {"name": "Tag GmbH"}
+                """), HttpStatus.CREATED);
+        long remoteJob = idOf(send("POST", "/api/applications", """
+                {"position": "Remote Dev", "companyId": %d, "source": "LINKEDIN", "tags": [" Remote ", "Java"]}
+                """.formatted(companyId)), HttpStatus.CREATED);
+        idOf(send("POST", "/api/applications", """
+                {"position": "Büro Dev", "companyId": %d, "source": "REFERRAL", "tags": ["java"]}
+                """.formatted(companyId)), HttpStatus.CREATED);
+
+        assertThat(get("/api/applications/" + remoteJob)).hasStatusOk().bodyJson()
+                .hasPathSatisfying("$.source", s -> assertThat(s).asString().isEqualTo("LINKEDIN"))
+                .hasPathSatisfying("$.tags", tags -> assertThat(tags).asArray().containsExactly("java", "remote"));
+
+        assertThat(get("/api/applications?tag=REMOTE")).hasStatusOk().bodyJson()
+                .extractingPath("$.content[*].position").asArray().containsExactly("Remote Dev");
+        assertThat(get("/api/applications?source=REFERRAL")).hasStatusOk().bodyJson()
+                .extractingPath("$.content[*].position").asArray().containsExactly("Büro Dev");
+
+        assertThat(get("/api/tags")).hasStatusOk().bodyJson()
+                .hasPathSatisfying("$[0].name", n -> assertThat(n).asString().isEqualTo("java"))
+                .hasPathSatisfying("$[0].count", c -> assertThat(c).asNumber().isEqualTo(2))
+                .hasPathSatisfying("$[1].name", n -> assertThat(n).asString().isEqualTo("remote"));
+
+        // PUT ersetzt die Tags komplett
+        assertThat(send("PUT", "/api/applications/" + remoteJob, """
+                {"position": "Remote Dev", "companyId": %d, "tags": ["kotlin"]}
+                """.formatted(companyId))).hasStatusOk().bodyJson()
+                .hasPathSatisfying("$.tags", tags -> assertThat(tags).asArray().containsExactly("kotlin"))
+                .hasPathSatisfying("$.source", s -> assertThat(s).isNull());
+
+        // Ungültig: leeres Tag, unbekannte Quelle
+        assertThat(send("POST", "/api/applications", """
+                {"position": "X", "companyId": %d, "tags": [" "]}
+                """.formatted(companyId))).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(send("POST", "/api/applications", """
+                {"position": "X", "companyId": %d, "source": "BRIEFTAUBE"}
+                """.formatted(companyId))).hasStatus(HttpStatus.BAD_REQUEST);
+
+        // Ein anderer Nutzer sieht keine fremden Tags
+        bearer = registerAndLogin(uniqueEmail());
+        assertThat(get("/api/tags")).hasStatusOk().bodyJson().extractingPath("$").asArray().isEmpty();
+    }
+
+    // ------------------------------------------------------------------ Interviews
+
+    @Test
+    void interviews_fullLifecycle_andDeletedWithTheirApplication() throws Exception {
+        long companyId = idOf(send("POST", "/api/companies", """
+                {"name": "Interview GmbH"}
+                """), HttpStatus.CREATED);
+        long applicationId = idOf(send("POST", "/api/applications", """
+                {"position": "Dev", "companyId": %d, "status": "INTERVIEW"}
+                """.formatted(companyId)), HttpStatus.CREATED);
+        String base = "/api/applications/" + applicationId + "/interviews";
+
+        MvcTestResult created = send("POST", base, """
+                {"scheduledAt": "2026-12-15T10:00:00+01:00", "type": "VIDEO", "location": "Teams"}
+                """);
+        long interviewId = idOf(created, HttpStatus.CREATED);
+        assertThat(created)
+                .hasHeader("Location", "http://localhost" + base + "/" + interviewId)
+                .bodyJson().extractingPath("$.scheduledAt").isEqualTo("2026-12-15T09:00:00Z");
+
+        // Ein früherer Termin erscheint in der Liste zuerst
+        idOf(send("POST", base, """
+                {"scheduledAt": "2026-12-12T14:00:00Z", "type": "PHONE"}
+                """), HttpStatus.CREATED);
+        assertThat(get(base)).hasStatusOk().bodyJson()
+                .extractingPath("$[*].type").asArray().containsExactly("PHONE", "VIDEO");
+
+        assertThat(send("PUT", base + "/" + interviewId, """
+                {"scheduledAt": "2026-12-16T10:00:00Z", "type": "ON_SITE", "location": "Leipzig", "version": 0}
+                """)).hasStatusOk().bodyJson().extractingPath("$.version").isEqualTo(1);
+
+        // Ungültig: Typ fehlt, Zeit ohne Zeitzone
+        assertThat(send("POST", base, """
+                {"scheduledAt": "2026-12-15T10:00:00Z"}
+                """)).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(send("POST", base, """
+                {"scheduledAt": "2026-12-15T10:00:00", "type": "PHONE"}
+                """)).hasStatus(HttpStatus.BAD_REQUEST);
+
+        // Fremder Nutzer: weder lesen noch anlegen
+        String owner = bearer;
+        bearer = registerAndLogin(uniqueEmail());
+        assertThat(get(base)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(get(base + "/" + interviewId)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(send("POST", base, """
+                {"scheduledAt": "2026-12-15T10:00:00Z", "type": "PHONE"}
+                """)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(delete(base + "/" + interviewId)).hasStatus(HttpStatus.NOT_FOUND);
+        bearer = owner;
+
+        // Einzeln löschen ...
+        assertThat(delete(base + "/" + interviewId)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(get(base + "/" + interviewId)).hasStatus(HttpStatus.NOT_FOUND);
+        // ... oder mit der Bewerbung (ON DELETE CASCADE räumt das übrige Interview mit weg)
+        assertThat(delete("/api/applications/" + applicationId)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(get(base)).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    // ------------------------------------------------------------------ Kontakte
+
+    @Test
+    void contacts_crudValidationIsolation_andDeletedWithTheirCompany() throws Exception {
+        long companyId = idOf(send("POST", "/api/companies", """
+                {"name": "Kontakt GmbH"}
+                """), HttpStatus.CREATED);
+        String base = "/api/companies/" + companyId + "/contacts";
+
+        long erika = idOf(send("POST", base, """
+                {"name": "Erika Muster", "role": "Recruiterin", "email": "erika@example.com", "phone": "+49 341 123456"}
+                """), HttpStatus.CREATED);
+        idOf(send("POST", base, """
+                {"name": "Anton Beispiel", "role": "Teamlead"}
+                """), HttpStatus.CREATED);
+        assertThat(get(base)).hasStatusOk().bodyJson()
+                .extractingPath("$[*].name").asArray().containsExactly("Anton Beispiel", "Erika Muster");
+
+        assertThat(send("PUT", base + "/" + erika, """
+                {"name": "Erika Muster", "role": "Head of HR", "version": 0}
+                """)).hasStatusOk().bodyJson()
+                .hasPathSatisfying("$.role", r -> assertThat(r).asString().isEqualTo("Head of HR"))
+                .hasPathSatisfying("$.email", e -> assertThat(e).isNull());
+
+        // Ungültig: kaputte E-Mail und Buchstaben in der Telefonnummer → 2 Feldfehler
+        assertThat(send("POST", base, """
+                {"name": "X", "email": "keine-mail", "phone": "ruf mich an"}
+                """)).hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.errors").asArray().hasSize(2);
+
+        // Fremder Nutzer
+        String owner = bearer;
+        bearer = registerAndLogin(uniqueEmail());
+        assertThat(get(base)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(get(base + "/" + erika)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(send("PUT", base + "/" + erika, """
+                {"name": "Gekapert"}
+                """)).hasStatus(HttpStatus.NOT_FOUND);
+        bearer = owner;
+
+        assertThat(delete(base + "/" + erika)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(get(base + "/" + erika)).hasStatus(HttpStatus.NOT_FOUND);
+
+        // Eine Firma mit Kontakten (aber ohne Bewerbungen) darf gelöscht werden,
+        // ihre Kontakte verschwinden mit (ON DELETE CASCADE)
+        assertThat(delete("/api/companies/" + companyId)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(get(base)).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    // ------------------------------------------------------------------ Statistik
+
+    @Test
+    void stats_reflectOwnApplicationsOnly() throws Exception {
+        long companyId = idOf(send("POST", "/api/companies", """
+                {"name": "Statistik GmbH"}
+                """), HttpStatus.CREATED);
+        // Heute (feste Uhr) ist Donnerstag, der 10.12.2026
+        long withResponse = idOf(send("POST", "/api/applications", """
+                {"position": "A", "companyId": %d, "source": "LINKEDIN", "appliedOn": "2026-12-03"}
+                """.formatted(companyId)), HttpStatus.CREATED);
+        idOf(send("POST", "/api/applications", """
+                {"position": "B", "companyId": %d, "status": "APPLIED", "appliedOn": "2026-12-08"}
+                """.formatted(companyId)), HttpStatus.CREATED);
+        idOf(send("POST", "/api/applications", """
+                {"position": "C", "companyId": %d}
+                """.formatted(companyId)), HttpStatus.CREATED);
+        // A: Merkliste → beworben (Datum bleibt 03.12.) → heute Interview = 7 Tage bis zur Rückmeldung
+        assertThat(changeStatus(withResponse, "APPLIED")).hasStatusOk();
+        assertThat(changeStatus(withResponse, "INTERVIEW")).hasStatusOk();
+
+        assertThat(get("/api/stats?weeks=2")).hasStatusOk().bodyJson()
+                .hasPathSatisfying("$.totalApplications", v -> assertThat(v).asNumber().isEqualTo(3))
+                .hasPathSatisfying("$.byStatus.WISHLIST", v -> assertThat(v).asNumber().isEqualTo(1))
+                .hasPathSatisfying("$.byStatus.OFFER", v -> assertThat(v).asNumber().isEqualTo(0))
+                .hasPathSatisfying("$.sentApplications", v -> assertThat(v).asNumber().isEqualTo(2))
+                .hasPathSatisfying("$.responseRate", v -> assertThat(v).asNumber().isEqualTo(0.5))
+                .hasPathSatisfying("$.averageDaysToFirstResponse", v -> assertThat(v).asNumber().isEqualTo(7.0))
+                .hasPathSatisfying("$.applicationsPerWeek[*].weekStart",
+                        v -> assertThat(v).asArray().containsExactly("2026-11-30", "2026-12-07"))
+                .hasPathSatisfying("$.applicationsPerWeek[*].count", v -> assertThat(v).asArray().containsExactly(1, 1))
+                .hasPathSatisfying("$.bySource[*].source", v -> assertThat(v).asArray().containsExactly("LINKEDIN", null));
+
+        assertThat(get("/api/stats?weeks=0")).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(get("/api/stats?weeks=53")).hasStatus(HttpStatus.BAD_REQUEST);
+
+        // Ein anderer Nutzer sieht nur seine eigenen (keine) Zahlen
+        bearer = registerAndLogin(uniqueEmail());
+        assertThat(get("/api/stats")).hasStatusOk().bodyJson()
+                .hasPathSatisfying("$.totalApplications", v -> assertThat(v).asNumber().isEqualTo(0))
+                .hasPathSatisfying("$.responseRate", v -> assertThat(v).isNull())
+                .hasPathSatisfying("$.applicationsPerWeek", v -> assertThat(v).asArray().hasSize(12));
     }
 
     // ------------------------------------------------------------------ Anmeldung
@@ -280,6 +519,7 @@ class JobTrackerIntegrationTest {
         assertThat(get("/api/companies/" + annasCompany)).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(get("/api/companies/" + annasCompany + "/applications")).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(get("/api/applications/" + annasApplication)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(get("/api/applications/" + annasApplication + "/history")).hasStatus(HttpStatus.NOT_FOUND);
 
         // Ändern und Löschen: ebenfalls 404
         assertThat(send("PUT", "/api/companies/" + annasCompany, """
@@ -398,13 +638,20 @@ class JobTrackerIntegrationTest {
                         "/api/applications",
                         "/api/applications/{id}",
                         "/api/admin/users",
+                        "/api/applications/{applicationId}/interviews",
+                        "/api/applications/{applicationId}/interviews/{id}",
+                        "/api/applications/{id}/history",
                         "/api/applications/{id}/status",
                         "/api/auth/login",
                         "/api/auth/me",
                         "/api/auth/register",
                         "/api/companies",
                         "/api/companies/{id}",
-                        "/api/companies/{companyId}/applications"));
+                        "/api/companies/{companyId}/applications",
+                        "/api/companies/{companyId}/contacts",
+                        "/api/companies/{companyId}/contacts/{id}",
+                        "/api/stats",
+                        "/api/tags"));
     }
 
     @Test

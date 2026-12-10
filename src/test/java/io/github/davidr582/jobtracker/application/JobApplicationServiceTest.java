@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -78,7 +79,8 @@ class JobApplicationServiceTest {
         when(companyService.getEntity(OWNER, 1L)).thenReturn(company);
         // save() soll einfach das übergebene Objekt zurückgeben, wie die echte Datenbank.
         when(repository.save(any(JobApplication.class))).thenAnswer(call -> call.getArgument(0));
-        var request = new CreateApplicationRequest("  Java Developer ", 1L, null, null, null, null);
+        var request = new CreateApplicationRequest("  Java Developer ", 1L, null, ApplicationSource.LINKEDIN,
+                null, null, null, Set.of(" Remote ", "JAVA", "java"));
 
         ApplicationResponse response = service.create(OWNER, request);
 
@@ -89,13 +91,16 @@ class JobApplicationServiceTest {
         assertThat(saved.getValue().getPosition()).isEqualTo("Java Developer");
         assertThat(saved.getValue().getCompany()).isSameAs(company);
         assertThat(saved.getValue().getOwnerId()).isEqualTo(OWNER);
+        assertThat(saved.getValue().getSource()).isEqualTo(ApplicationSource.LINKEDIN);
+        // Tags vereinheitlicht: klein, ohne Leerzeichen, ohne Doppelte, sortiert
+        assertThat(response.tags()).containsExactly("java", "remote");
         assertThat(response.company().name()).isEqualTo("ACME GmbH");
     }
 
     @Test
     void create_unknownCompany_throwsAndSavesNothing() {
         when(companyService.getEntity(OWNER, 99L)).thenThrow(new ResourceNotFoundException("Firma", 99L));
-        var request = new CreateApplicationRequest("Dev", 99L, null, null, null, null);
+        var request = new CreateApplicationRequest("Dev", 99L, null, null, null, null, null, null);
 
         assertThatThrownBy(() -> service.create(OWNER, request)).isInstanceOf(ResourceNotFoundException.class);
         verify(repository, never()).save(any());
@@ -111,7 +116,7 @@ class JobApplicationServiceTest {
         when(repository.saveAndFlush(application)).thenReturn(application);
 
         ApplicationResponse response = service.update(OWNER, 7L,
-                new UpdateApplicationRequest("  Neu  ", 2L, null, TODAY.minusDays(1), null));
+                new UpdateApplicationRequest("  Neu  ", 2L, null, null, TODAY.minusDays(1), null, null, null));
 
         assertThat(response.position()).isEqualTo("Neu");
         assertThat(response.company().name()).isEqualTo("Neu AG");
@@ -127,7 +132,7 @@ class JobApplicationServiceTest {
         when(repository.findByIdAndOwnerId(7L, OWNER)).thenReturn(Optional.of(application));
         when(repository.saveAndFlush(application)).thenReturn(application);
 
-        ApplicationResponse response = service.changeStatus(OWNER, 7L, ApplicationStatus.APPLIED);
+        ApplicationResponse response = service.changeStatus(OWNER, 7L, ApplicationStatus.APPLIED, null);
 
         assertThat(response.status()).isEqualTo(ApplicationStatus.APPLIED);
         assertThat(response.appliedOn()).isEqualTo(TODAY);
@@ -138,7 +143,7 @@ class JobApplicationServiceTest {
         var application = new JobApplication("Dev", company, ApplicationStatus.ACCEPTED, null, TODAY, null);
         when(repository.findByIdAndOwnerId(7L, OWNER)).thenReturn(Optional.of(application));
 
-        assertThatThrownBy(() -> service.changeStatus(OWNER, 7L, ApplicationStatus.REJECTED))
+        assertThatThrownBy(() -> service.changeStatus(OWNER, 7L, ApplicationStatus.REJECTED, null))
                 .isInstanceOf(InvalidStatusTransitionException.class);
         verify(repository, never()).saveAndFlush(any());
     }

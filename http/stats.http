@@ -1,0 +1,21 @@
+### =====================================================================
+### Statistik und Tags
+###
+### Vorher in auth.http einloggen: Das setzt {{token}}.
+### =====================================================================
+
+### Statistik der letzten 12 Wochen (Standard) → 200
+GET http://localhost:8080/api/stats
+Authorization: Bearer {{token}}
+
+### Statistik der letzten 4 Wochen → 200
+GET http://localhost:8080/api/stats?weeks=4
+Authorization: Bearer {{token}}
+
+### weeks außerhalb von 1–52 → 400
+GET http://localhost:8080/api/stats?weeks=0
+Authorization: Bearer {{token}}
+
+### Alle eigenen Tags mit Anzahl (häufigste zuerst) → 200
+GET http://localhost:8080/api/tags
+Authorization: Bearer {{token}}

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.davidr582.jobtracker.common.ConflictException;
 import io.github.davidr582.jobtracker.common.ResourceNotFoundException;
+import io.github.davidr582.jobtracker.common.VersionConflictException;
 import io.github.davidr582.jobtracker.company.dto.CompanyRequest;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class CompanyServiceTest {
@@ -40,7 +42,7 @@ class CompanyServiceTest {
         when(repository.existsByOwnerIdAndNameIgnoreCase(OWNER, "ACME GmbH")).thenReturn(false);
         when(repository.save(any(Company.class))).thenAnswer(call -> call.getArgument(0));
 
-        service.create(OWNER, new CompanyRequest("  ACME GmbH  ", null, "Berlin"));
+        service.create(OWNER, new CompanyRequest("  ACME GmbH  ", null, "Berlin", null));
 
         ArgumentCaptor<Company> saved = ArgumentCaptor.forClass(Company.class);
         verify(repository).save(saved.capture());
@@ -53,7 +55,7 @@ class CompanyServiceTest {
     void create_duplicateName_throwsConflictAndSavesNothing() {
         when(repository.existsByOwnerIdAndNameIgnoreCase(OWNER, "ACME GmbH")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.create(OWNER, new CompanyRequest("ACME GmbH", null, null)))
+        assertThatThrownBy(() -> service.create(OWNER, new CompanyRequest("ACME GmbH", null, null, null)))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("existiert bereits");
         verify(repository, never()).save(any());
@@ -66,7 +68,7 @@ class CompanyServiceTest {
         when(repository.existsByOwnerIdAndNameIgnoreCaseAndIdNot(OWNER, "ACME GmbH", 1L)).thenReturn(false);
         when(repository.saveAndFlush(company)).thenReturn(company);
 
-        var response = service.update(OWNER, 1L, new CompanyRequest(" ACME GmbH ", null, "Hamburg"));
+        var response = service.update(OWNER, 1L, new CompanyRequest(" ACME GmbH ", null, "Hamburg", null));
 
         assertThat(response.name()).isEqualTo("ACME GmbH");
         assertThat(response.website()).isNull();
@@ -78,8 +80,21 @@ class CompanyServiceTest {
         when(repository.findByIdAndOwnerId(1L, OWNER)).thenReturn(Optional.of(company("Alt")));
         when(repository.existsByOwnerIdAndNameIgnoreCaseAndIdNot(OWNER, "Andere AG", 1L)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.update(OWNER, 1L, new CompanyRequest("Andere AG", null, null)))
+        assertThatThrownBy(() -> service.update(OWNER, 1L, new CompanyRequest("Andere AG", null, null, null)))
                 .isInstanceOf(ConflictException.class);
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void update_withOutdatedVersion_throwsVersionConflictAndSavesNothing() {
+        Company company = company("ACME GmbH");
+        ReflectionTestUtils.setField(company, "version", 4L); // sonst setzt das Hibernate
+        when(repository.findByIdAndOwnerId(1L, OWNER)).thenReturn(Optional.of(company));
+
+        assertThatThrownBy(() -> service.update(OWNER, 1L, new CompanyRequest("Neu", null, null, 3L)))
+                .isInstanceOfSatisfying(VersionConflictException.class, ex -> assertThat(ex.details())
+                        .containsEntry("sentVersion", 3L)
+                        .containsEntry("currentVersion", 4L));
         verify(repository, never()).saveAndFlush(any());
     }
 
