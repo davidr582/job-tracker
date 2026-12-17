@@ -35,6 +35,20 @@ jobs:
           java-version: '25'
           cache: maven      # heruntergeladene Bibliotheken zwischen Läufen merken
 
+      # Browser für die Browser-Tests (Playwright). Der Browser selbst wird zwischen
+      # Läufen gemerkt; --with-deps installiert die nötigen Linux-Pakete dazu.
+      - name: Playwright-Browser aus dem Cache holen
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pom.xml') }}
+
+      - name: Chromium für Playwright installieren
+        run: >
+          ./mvnw -B -q exec:java -Dexec.classpathScope=test
+          -Dexec.mainClass=com.microsoft.playwright.CLI
+          -Dexec.args="install --with-deps chromium"
+
       - name: Bauen und testen
         run: ./mvnw -B verify
 
@@ -48,6 +62,16 @@ jobs:
           path: |
             target/surefire-reports/
             target/site/jacoco/
+          retention-days: 14
+
+      # Aufzeichnungen der Browser-Tests, nur wenn etwas schiefging.
+      # Ansehen: ZIP entpacken, eine .zip-Datei auf https://trace.playwright.dev ziehen.
+      - name: Playwright-Traces hochladen
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces
+          path: target/playwright-traces/
           retention-days: 14
 
   # Docker-Image bauen. Läuft erst, wenn "build" grün ist.

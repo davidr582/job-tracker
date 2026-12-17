@@ -140,6 +140,6 @@ Keine Pflicht. Jedes Feature ist für sich abgeschlossen, Reihenfolge nach Lust.
 Ausgewählt aus einer Ideensammlung. Jeder Punkt ist ein eigener PR, Issue #24.
 
 - [x] Überfällig-Markierung: seit 4 Wochen nichts passiert → Hinweis „Nachfassen?“
-- [ ] Browser-Tests in der CI (Playwright): Board mit Drag & Drop und Rückgängig, Login, Anlegen
+- [x] Browser-Tests in der CI (Playwright): Board mit Drag & Drop und Rückgängig, Login, Anlegen
 - [ ] Aktivitäten-Verlauf: datierte Einträge je Bewerbung (Anruf, Mail, Notiz …)
 - [ ] Schutz gegen Passwort-Raten: Login nach mehreren Fehlversuchen vorübergehend sperren

@@ -94,7 +94,7 @@ Wichtige Entscheidungen mit Begründung und verworfenen Alternativen stehen als
 | Sicherheit | Spring Security 7: JWT, API-Tokens mit Scopes, Formular-Login, BCrypt | Passendes Verfahren je Client, siehe [ADR 0001](docs/adr/0001-zwei-sicherheitsketten.md). |
 | Weboberfläche | Thymeleaf, htmx, Pico CSS, Chart.js (als WebJars) | Ein Build, eine Sprache, strenge CSP, siehe [ADR 0002](docs/adr/0002-server-rendering-mit-htmx.md). |
 | API-Doku | springdoc-openapi (Swagger UI) | Die Doku wird aus dem Code erzeugt und kann nicht veralten. |
-| Tests | JUnit 5, AssertJ, Mockito, Testcontainers, JaCoCo | Tests gegen ein echtes PostgreSQL statt H2; der Build schlägt unter 80 % Abdeckung fehl. |
+| Tests | JUnit 5, AssertJ, Mockito, Testcontainers, Playwright, JaCoCo | Tests gegen ein echtes PostgreSQL statt H2, Browser-Tests in echtem Chromium; der Build schlägt unter 80 % Abdeckung fehl. |
 | Betrieb | Docker (Multi-Stage), Docker Compose, Caddy, GitHub Actions, GHCR | 0 € im Monat, HTTPS automatisch, Deploy mit Rollback, siehe [ADR 0004](docs/adr/0004-betrieb-auf-gratis-vm.md). |
 | Beobachtbarkeit | Actuator, Micrometer (Prometheus), JSON-Logs | Health-Check fürs Deployment, Metriken und durchsuchbare Logs. |
 
@@ -134,13 +134,21 @@ Datenbank zurücksetzen (alle Daten löschen): `docker compose down -v`
 ## Tests
 
 ```bash
-./mvnw verify                 # alle Tests + Abdeckungsprüfung (Docker muss laufen)
+./mvnw verify                          # alle Tests + Abdeckungsprüfung (Docker muss laufen)
+./mvnw verify -DexcludedGroups=browser # dasselbe ohne Browser-Tests
 ```
 
-Über 270 Tests laufen gegen ein echtes PostgreSQL, das [Testcontainers](https://testcontainers.com)
+Über 280 Tests laufen gegen ein echtes PostgreSQL, das [Testcontainers](https://testcontainers.com)
 automatisch in Docker startet. Die Zeilenabdeckung liegt über 95 %; der Bericht liegt danach unter
 `target/site/jacoco/index.html`. Der Compiler läuft mit allen Warnungen (`-Xlint:all`),
 der Build ist warnungsfrei.
+
+**Browser-Tests** ([`BoardBrowserTest`](src/test/java/io/github/davidr582/jobtracker/browser/BoardBrowserTest.java)):
+[Playwright](https://playwright.dev/java/) steuert einen echten Chromium gegen die laufende App,
+z. B. Drag & Drop auf dem Board mit Rückgängig, verbotene Ziele und die Sicherheitsabfrage.
+Jeder Test prüft zusätzlich, dass die Browser-Konsole fehlerfrei bleibt (fängt z. B. von der
+Content-Security-Policy blockierte Skripte). Schlägt einer in der CI fehl, hängt sie eine
+Aufzeichnung an, die man auf [trace.playwright.dev](https://trace.playwright.dev) Schritt für Schritt ansieht.
 
 | Ebene | Werkzeug | Was wird geprüft |
 |---|---|---|
