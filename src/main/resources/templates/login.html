@@ -8,6 +8,10 @@
         <h1>Anmelden</h1>
         <!-- ${param.error} usw. sind die Parameter in der Adresse, z. B. /login?error -->
         <p th:if="${param.error}" class="notice error" role="alert">E-Mail oder Passwort ist falsch.</p>
+        <!-- Schutz gegen Passwort-Raten (LoginAttemptService); th:text maskiert den Parameter -->
+        <p th:if="${param.locked}" class="notice error" role="alert"
+           th:text="'Zu viele Fehlversuche. Aus Sicherheitsgründen ist die Anmeldung für '
+                    + ${param.locked} + ' Minuten gesperrt.'">Gesperrt.</p>
         <p th:if="${param.logout}" class="notice">Du bist abgemeldet.</p>
         <p th:if="${param.registered}" class="notice success">Konto angelegt. Jetzt anmelden.</p>
 

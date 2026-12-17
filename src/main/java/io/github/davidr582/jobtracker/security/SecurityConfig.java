@@ -26,6 +26,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -164,8 +165,10 @@ public class SecurityConfig {
      */
     @Bean
     @Order(2)
-    SecurityFilterChain webSecurityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain webSecurityFilterChain(HttpSecurity http, FormLoginThrottling throttling) throws Exception {
         http
+                // Schutz gegen Passwort-Raten: gesperrt? Dann gar nicht erst das Passwort prüfen.
+                .addFilterBefore(throttling.filter(), UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login", "/register", "/error").permitAll()
                         // "Demo ausprobieren" (nur wenn eingeschaltet, sonst gibt es /demo gar nicht)
@@ -175,7 +178,9 @@ public class SecurityConfig {
                 .formLogin(form -> form
                         .loginPage("/login")              // eigene Seite statt der von Spring
                         .usernameParameter("email")
-                        .defaultSuccessUrl("/board", false))
+                        // zählen Erfolg und Fehlschlag mit (FormLoginThrottling)
+                        .successHandler(throttling.successHandler("/board"))
+                        .failureHandler(throttling.failureHandler()))
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout"))
                 .headers(headers -> headers
                         .contentSecurityPolicy(csp -> csp.policyDirectives(

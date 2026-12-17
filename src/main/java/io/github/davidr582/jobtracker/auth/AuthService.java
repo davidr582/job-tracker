@@ -6,12 +6,16 @@ import io.github.davidr582.jobtracker.auth.dto.TokenResponse;
 import io.github.davidr582.jobtracker.common.BadRequestException;
 import io.github.davidr582.jobtracker.common.ConflictException;
 import io.github.davidr582.jobtracker.common.ResourceNotFoundException;
+import io.github.davidr582.jobtracker.common.TooManyRequestsException;
+import io.github.davidr582.jobtracker.security.LoginAttemptService;
 import io.github.davidr582.jobtracker.user.Role;
 import io.github.davidr582.jobtracker.user.UserAccount;
 import io.github.davidr582.jobtracker.user.UserAccountRepository;
 import io.github.davidr582.jobtracker.user.dto.UserResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Locale;
+import java.util.Optional;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -30,6 +34,7 @@ public class AuthService {
     private final UserAccountRepository users;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final LoginAttemptService loginAttempts;
 
     /**
      * Ein Hash, gegen den wir prüfen, wenn es die E-Mail gar nicht gibt (siehe login).
@@ -37,10 +42,12 @@ public class AuthService {
      */
     private final String dummyHash;
 
-    public AuthService(UserAccountRepository users, PasswordEncoder passwordEncoder, TokenService tokenService) {
+    public AuthService(UserAccountRepository users, PasswordEncoder passwordEncoder, TokenService tokenService,
+                       LoginAttemptService loginAttempts) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
+        this.loginAttempts = loginAttempts;
         this.dummyHash = passwordEncoder.encode("dummy-password-for-timing");
     }
 
@@ -75,15 +82,32 @@ public class AuthService {
      *       Dummy-Hash). Sonst wäre die Antwort dort spürbar schneller (ca. 1 ms statt
      *       100 ms), und die Zeit würde dasselbe verraten ("Timing-Angriff").</li>
      * </ol>
+     *
+     * <p>Davor prüft der {@link LoginAttemptService}, ob wegen zu vieler Fehlversuche
+     * gesperrt ist (dann 429 statt 401, ohne das Passwort anzusehen).
+     *
+     * @param clientIp Adresse des Aufrufers; hinter Caddy die echte, nicht die des Proxys
+     *                 ({@code server.forward-headers-strategy=native})
      */
-    public TokenResponse login(LoginRequest request) {
+    public TokenResponse login(LoginRequest request, String clientIp) {
+        Optional<Duration> locked = loginAttempts.lockedFor(request.email(), clientIp);
+        if (locked.isPresent()) {
+            throw new TooManyRequestsException(lockedMessage(locked.get()), locked.get());
+        }
         UserAccount user = users.findByEmail(normalize(request.email())).orElse(null);
         String hash = user != null ? user.getPasswordHash() : dummyHash;
         boolean matches = passwordEncoder.matches(request.password(), hash);
         if (user == null || !matches) {
+            loginAttempts.loginFailed(request.email(), clientIp);
             throw new BadCredentialsException(INVALID_CREDENTIALS);
         }
+        loginAttempts.loginSucceeded(request.email(), clientIp);
         return tokenService.issueToken(user);
+    }
+
+    static String lockedMessage(Duration locked) {
+        return "Zu viele Fehlversuche. Bitte in %d Minuten erneut versuchen."
+                .formatted(LoginAttemptService.minutesLeft(locked));
     }
 
     public UserResponse me(Long userId) {

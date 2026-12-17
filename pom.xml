@@ -44,6 +44,14 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security</artifactId>
 		</dependency>
+		<!--
+			Caffeine: ein Cache im Arbeitsspeicher mit Obergrenze. Merkt sich fehlgeschlagene
+			Logins (LoginAttemptService). Version verwaltet Spring Boot.
+		-->
+		<dependency>
+			<groupId>com.github.ben-manes.caffeine</groupId>
+			<artifactId>caffeine</artifactId>
+		</dependency>
 		<!-- Prüft bei jeder Anfrage das JWT im Header "Authorization: Bearer ..." -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

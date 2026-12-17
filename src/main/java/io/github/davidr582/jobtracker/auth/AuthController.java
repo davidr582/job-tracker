@@ -6,8 +6,10 @@ import io.github.davidr582.jobtracker.auth.dto.TokenResponse;
 import io.github.davidr582.jobtracker.security.CurrentUserId;
 import io.github.davidr582.jobtracker.user.dto.UserResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,8 +41,10 @@ public class AuthController {
     @PostMapping("/login")
     @Operation(summary = "Einloggen und ein JWT erhalten")
     @SecurityRequirements
-    public TokenResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    @ApiResponse(responseCode = "401", description = "E-Mail oder Passwort falsch")
+    @ApiResponse(responseCode = "429", description = "Zu viele Fehlversuche, Header Retry-After nennt die Sekunden")
+    public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return authService.login(request, http.getRemoteAddr());
     }
 
     @GetMapping("/me")

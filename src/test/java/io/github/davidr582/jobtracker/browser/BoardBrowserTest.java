@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -249,7 +250,28 @@ class BoardBrowserTest {
         assertThat(page.locator("#follow-up")).hasCount(1);                         // ersetzt, nicht verdoppelt
     }
 
+    @Test
+    void login_isLockedAfterFiveWrongPasswords_evenForTheRightOne() {
+        for (int i = 0; i < 5; i++) {
+            submitLogin("falsch123");
+        }
+        assertThat(page.locator(".notice.error")).containsText("für 15 Minuten gesperrt");
+
+        submitLogin(PASSWORD);   // richtig, aber zu spät
+
+        assertThat(page).hasURL(Pattern.compile(".*/login\\?locked=15$"));
+        assertThat(page.locator(".notice.error")).containsText("Zu viele Fehlversuche");
+    }
+
     // ------------------------------------------------------------------ Hilfsmethoden
+
+    private void submitLogin(String password) {
+        page.navigate("/login");
+        page.locator("input[name=email]").fill(email);
+        page.locator("input[name=password]").fill(password);
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Anmelden").setExact(true)).click();
+        page.waitForURL("**/login?*");
+    }
 
     private void login() {
         page.navigate("/login");

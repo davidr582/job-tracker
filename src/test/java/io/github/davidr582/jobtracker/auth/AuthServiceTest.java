@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -17,9 +18,16 @@ import io.github.davidr582.jobtracker.auth.dto.TokenResponse;
 import io.github.davidr582.jobtracker.common.BadRequestException;
 import io.github.davidr582.jobtracker.common.ConflictException;
 import io.github.davidr582.jobtracker.common.ResourceNotFoundException;
+import io.github.davidr582.jobtracker.common.TooManyRequestsException;
+import io.github.davidr582.jobtracker.security.LoginAttemptService;
+import io.github.davidr582.jobtracker.security.LoginThrottleProperties;
 import io.github.davidr582.jobtracker.user.Role;
 import io.github.davidr582.jobtracker.user.UserAccount;
 import io.github.davidr582.jobtracker.user.UserAccountRepository;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +41,10 @@ class AuthServiceTest {
     private UserAccountRepository users;
     private PasswordEncoder passwordEncoder;
     private TokenService tokenService;
+    private LoginAttemptService loginAttempts;
     private AuthService service;
+
+    private static final String IP = "203.0.113.7";
 
     @BeforeEach
     void setUp() {
@@ -41,7 +52,9 @@ class AuthServiceTest {
         // Echter BCrypt, aber mit Stärke 4 statt 10: 64-mal schneller, für Tests reicht das.
         passwordEncoder = spy(new BCryptPasswordEncoder(4));
         tokenService = mock(TokenService.class);
-        service = new AuthService(users, passwordEncoder, tokenService);
+        loginAttempts = new LoginAttemptService(new LoginThrottleProperties(5, 20, Duration.ofMinutes(15)),
+                Clock.fixed(Instant.parse("2026-12-10T10:00:00Z"), ZoneOffset.UTC));
+        service = new AuthService(users, passwordEncoder, tokenService, loginAttempts);
         when(users.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -89,7 +102,7 @@ class AuthServiceTest {
         TokenResponse token = TokenResponse.bearer("t", 3600);
         when(tokenService.issueToken(anna)).thenReturn(token);
 
-        assertThat(service.login(new LoginRequest("ANNA@example.com ", "geheim123"))).isEqualTo(token);
+        assertThat(service.login(new LoginRequest("ANNA@example.com ", "geheim123"), IP)).isEqualTo(token);
     }
 
     @Test
@@ -97,7 +110,7 @@ class AuthServiceTest {
         UserAccount anna = new UserAccount("anna@example.com", passwordEncoder.encode("geheim123"), Role.USER);
         when(users.findByEmail("anna@example.com")).thenReturn(Optional.of(anna));
 
-        assertThatThrownBy(() -> service.login(new LoginRequest("anna@example.com", "falsch")))
+        assertThatThrownBy(() -> service.login(new LoginRequest("anna@example.com", "falsch"), IP))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessage(AuthService.INVALID_CREDENTIALS);
         verify(tokenService, never()).issueToken(any());
@@ -107,11 +120,32 @@ class AuthServiceTest {
     void login_unknownEmail_stillRunsBcrypt_andGivesSameMessage() {
         when(users.findByEmail(anyString())).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.login(new LoginRequest("niemand@example.com", "egal")))
+        assertThatThrownBy(() -> service.login(new LoginRequest("niemand@example.com", "egal"), IP))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessage(AuthService.INVALID_CREDENTIALS);
         // Der Vergleich läuft trotzdem, damit die Antwortzeit nichts verrät
         verify(passwordEncoder).matches(eq("egal"), anyString());
+    }
+
+    @Test
+    void login_afterFiveFailures_isLocked_evenWithTheRightPassword_andSkipsBcrypt() {
+        UserAccount anna = new UserAccount("anna@example.com", passwordEncoder.encode("geheim123"), Role.USER);
+        when(users.findByEmail("anna@example.com")).thenReturn(Optional.of(anna));
+        for (int i = 0; i < 5; i++) {
+            assertThatThrownBy(() -> service.login(new LoginRequest("anna@example.com", "falsch"), IP))
+                    .isInstanceOf(BadCredentialsException.class);
+        }
+        clearInvocations(passwordEncoder);
+
+        assertThatThrownBy(() -> service.login(new LoginRequest("anna@example.com", "geheim123"), IP))
+                .isInstanceOfSatisfying(TooManyRequestsException.class, ex -> {
+                    assertThat(ex).hasMessage("Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.");
+                    assertThat(ex.retryAfter()).isEqualTo(Duration.ofMinutes(15));
+                });
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+        // Von einer anderen IP geht es: Ein Angreifer kann Anna nicht aussperren
+        when(tokenService.issueToken(anna)).thenReturn(TokenResponse.bearer("t", 3600));
+        assertThat(service.login(new LoginRequest("anna@example.com", "geheim123"), "198.51.100.1")).isNotNull();
     }
 
     @Test

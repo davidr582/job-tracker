@@ -14,3 +14,4 @@ Entscheidung, kommt ein neues ADR dazu und das alte bekommt den Status
 | [0002](0002-server-rendering-mit-htmx.md) | Weboberfläche serverseitig mit Thymeleaf und htmx statt Single-Page-App | akzeptiert |
 | [0003](0003-agent-macht-nur-vorschlaege.md) | Der Mail-Agent macht nur Vorschläge, ein Mensch entscheidet | akzeptiert |
 | [0004](0004-betrieb-auf-gratis-vm.md) | Betrieb auf einer kostenlosen VM mit Docker Compose und Caddy | akzeptiert |
+| [0005](0005-login-sperre-pro-email-und-ip.md) | Login-Sperre pro E-Mail und IP, im Arbeitsspeicher | akzeptiert |

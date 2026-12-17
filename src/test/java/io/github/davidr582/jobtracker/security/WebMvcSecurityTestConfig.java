@@ -24,7 +24,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
  * wir im Integrationstest.
  */
 @TestConfiguration
-@Import({SecurityConfig.class, JwtConfig.class, ClockConfig.class})
+// FormLoginThrottling + LoginAttemptService: die Web-Kette baut den Login-Schutz ein
+@Import({SecurityConfig.class, JwtConfig.class, ClockConfig.class, FormLoginThrottling.class,
+        LoginAttemptService.class})
 public class WebMvcSecurityTestConfig {
 
     public static final long USER_ID = 1L;

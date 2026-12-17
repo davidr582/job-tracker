@@ -113,6 +113,39 @@ class WebUiIntegrationTest {
     }
 
     @Test
+    void formLogin_afterFiveWrongPasswords_isLockedBeforeThePasswordIsChecked() {
+        String ip = "192.0.2.20";   // eigene IP, damit andere Tests nicht mitzählen
+        for (int i = 0; i < 4; i++) {
+            assertThat(formLoginFrom(ip, me.email(), "falsch123"))
+                    .hasStatus3xxRedirection().hasRedirectedUrl("/login?error");
+        }
+        // Der 5. Fehlversuch sperrt und sagt es gleich
+        assertThat(formLoginFrom(ip, me.email(), "falsch123"))
+                .hasStatus3xxRedirection().hasRedirectedUrl("/login?locked=15");
+
+        // Jetzt hilft auch das richtige Passwort nicht, und es entsteht keine Anmeldung
+        MvcTestResult locked = formLoginFrom(ip, me.email(), "geheim123");
+        assertThat(locked).hasStatus3xxRedirection().hasRedirectedUrl("/login?locked=15");
+        assertThat(locked.getRequest().getSession(false)).isNull();
+
+        assertThat(mvc.get().uri("/login?locked=15")).hasStatusOk().bodyText()
+                .contains("Zu viele Fehlversuche", "für 15 Minuten gesperrt");
+        // Von einer anderen IP klappt es
+        assertThat(formLoginFrom("192.0.2.21", me.email(), "geheim123"))
+                .hasStatus3xxRedirection().hasRedirectedUrl("/board");
+    }
+
+    private MvcTestResult formLoginFrom(String ip, String email, String password) {
+        return mvc.post().uri("/login").with(csrf())
+                .param("email", email).param("password", password)
+                .with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                })
+                .exchange();
+    }
+
+    @Test
     void register_showsValidationErrorsAndDuplicateEmail() {
         assertThat(mvc.post().uri("/register").with(csrf()).param("email", "kaputt").param("password", "kurz"))
                 .hasStatusOk().bodyText().contains("aria-invalid=\"true\"");

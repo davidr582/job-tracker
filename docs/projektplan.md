@@ -142,4 +142,4 @@ Ausgewählt aus einer Ideensammlung. Jeder Punkt ist ein eigener PR, Issue #24.
 - [x] Überfällig-Markierung: seit 4 Wochen nichts passiert → Hinweis „Nachfassen?“
 - [x] Browser-Tests in der CI (Playwright): Board mit Drag & Drop und Rückgängig, Login, Anlegen
 - [x] Aktivitäten-Verlauf: datierte Einträge je Bewerbung (Anruf, Mail, Notiz …)
-- [ ] Schutz gegen Passwort-Raten: Login nach mehreren Fehlversuchen vorübergehend sperren
+- [x] Schutz gegen Passwort-Raten: Login nach mehreren Fehlversuchen vorübergehend sperren

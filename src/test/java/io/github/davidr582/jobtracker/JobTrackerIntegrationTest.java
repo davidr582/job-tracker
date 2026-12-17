@@ -482,6 +482,36 @@ class JobTrackerIntegrationTest {
     }
 
     @Test
+    void login_afterFiveWrongPasswords_answers429_evenForTheRightPassword() {
+        String email = uniqueEmail();
+        assertThat(register(email, "geheim123")).hasStatus(HttpStatus.CREATED);
+        String ip = "192.0.2.10";   // eigene IP, damit andere Tests nicht mitzählen
+
+        for (int i = 0; i < 5; i++) {
+            assertThat(loginFrom(ip, email, "falsch123")).hasStatus(HttpStatus.UNAUTHORIZED);
+        }
+
+        assertThat(loginFrom(ip, email, "geheim123"))
+                .hasStatus(HttpStatus.TOO_MANY_REQUESTS)
+                .hasHeader("Retry-After", "900")   // 15 Minuten (feste Test-Uhr)
+                .bodyJson()
+                .hasPathSatisfying("$.title", t -> assertThat(t).asString().isEqualTo("Zu viele Versuche"))
+                .hasPathSatisfying("$.detail", d -> assertThat(d).asString().contains("15 Minuten"));
+        // Dasselbe Konto von einer anderen IP: geht
+        assertThat(loginFrom("192.0.2.11", email, "geheim123")).hasStatusOk();
+    }
+
+    private MvcTestResult loginFrom(String ip, String email, String password) {
+        return mvc.post().uri("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content(credentials(email, password))
+                .with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                })
+                .exchange();
+    }
+
+    @Test
     void login_wrongPasswordAndUnknownEmail_giveTheSameAnswer() {
         String email = uniqueEmail();
         register(email, "richtig123");
