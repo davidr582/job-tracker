@@ -6,9 +6,18 @@
 <main class="container">
     <p th:if="${error}" class="notice error" role="alert" th:text="${error}"></p>
 
-    <p th:if="${quietDays}" class="notice follow-up-notice"
-       th:text="'Nachfassen? Seit ' + ${quietDays} + ' Tagen hat sich bei dieser Bewerbung nichts getan. '
-                + 'Vielleicht eine kurze Nachfrage per Mail oder Telefon.'"></p>
+    <!--/*
+      Hinweis "Nachfassen?". Steht in einem eigenen Fragment mit fester id, damit die
+      Antwort auf "Aktivität eintragen" ihn per htmx "out of band" mit austauschen kann
+      (hx-swap-oob: ein zweites Element in der Antwort ersetzt das mit derselben id).
+      Mit /* ... */ entfernt Thymeleaf den Kommentar, er landet nicht im Browser.
+    */-->
+    <div id="follow-up" th:fragment="followUp"
+         th:attr="hx-swap-oob=${followUpOutOfBand} ? 'true' : null">
+        <p th:if="${quietDays}" class="notice follow-up-notice"
+           th:text="'Nachfassen? Seit ' + ${quietDays} + ' Tagen hat sich bei dieser Bewerbung nichts getan. '
+                    + 'Vielleicht eine kurze Nachfrage per Mail oder Telefon, und dann hier eintragen.'"></p>
+    </div>
 
     <hgroup>
         <h1 th:text="${app.position}">Position</h1>
@@ -79,6 +88,65 @@
             </form>
         </article>
     </div>
+
+    <!-- Wird nach "Aktivität eintragen/löschen" per htmx allein ersetzt -->
+    <section id="activities" th:fragment="activities">
+        <h2>Aktivitäten</h2>
+
+        <!-- th:object hier oben, damit "aufgeklappt lassen, wenn Fehler" darauf zugreifen kann -->
+        <details th:object="${activityForm}" th:open="${#fields.hasAnyErrors()}">
+            <summary role="button" class="secondary outline">Aktivität eintragen</summary>
+            <form method="post" novalidate
+                  th:action="@{/applications/{id}/activities(id=${app.id})}"
+                  th:hx-post="@{/applications/{id}/activities(id=${app.id})}"
+                  hx-target="#activities" hx-swap="outerHTML">
+                <!-- Eigene ids: th:field nähme sonst "type", das das Interview-Formular auch hat -->
+                <div class="grid">
+                    <label>Datum *
+                        <input type="date" id="activity-occurredOn" th:field="*{occurredOn}"
+                               th:attrappend="aria-invalid=${#fields.hasErrors('occurredOn')} ? 'true'">
+                        <small class="field-error" th:errors="*{occurredOn}"></small>
+                    </label>
+                    <label>Art *
+                        <select id="activity-type" th:field="*{type}">
+                            <option th:each="t : ${activityTypes}" th:value="${t}" th:text="#{activity.__${t}__}"></option>
+                        </select>
+                    </label>
+                </div>
+                <label>Was ist passiert? *
+                    <textarea id="activity-text" th:field="*{text}" rows="2" placeholder="z. B. Recruiterin angerufen, Rückmeldung bis Freitag"
+                              th:attrappend="aria-invalid=${#fields.hasErrors('text')} ? 'true'"></textarea>
+                    <small class="field-error" th:errors="*{text}"></small>
+                </label>
+                <button type="submit">Eintragen</button>
+            </form>
+        </details>
+
+        <p th:if="${activities.isEmpty()}" class="muted">Noch nichts eingetragen.</p>
+        <ol class="activities" th:unless="${activities.isEmpty()}">
+            <li th:each="a : ${activities}" th:id="'activity-' + ${a.id}">
+                <div>
+                    <small class="muted" th:text="${#temporals.format(a.occurredOn, 'dd.MM.yyyy')}"></small>
+                    <mark th:class="'activity-' + ${a.type}" th:text="#{activity.__${a.type}__}"></mark>
+                </div>
+                <!-- th:text maskiert HTML; Zeilenumbrüche zeigt CSS (white-space: pre-line) -->
+                <p class="notes" th:text="${a.text}"></p>
+                <form class="inline" method="post"
+                      th:action="@{/applications/{a}/activities/{x}/delete(a=${app.id},x=${a.id})}"
+                      th:hx-post="@{/applications/{a}/activities/{x}/delete(a=${app.id},x=${a.id})}"
+                      hx-target="#activities" hx-swap="outerHTML"
+                      data-confirm="Diesen Eintrag löschen?">
+                    <button type="submit" class="secondary outline small">Löschen</button>
+                </form>
+            </li>
+        </ol>
+
+        <!-- Nur in htmx-Antworten: aktualisiert den Hinweis oben auf der Seite mit -->
+        <!-- th:block, weil th:replace vor th:if ausgewertet würde (Thymeleaf-Reihenfolge) -->
+        <th:block th:if="${followUpOutOfBand}">
+            <div th:replace="~{applications/detail :: followUp}"></div>
+        </th:block>
+    </section>
 
     <!-- Wird nach "Interview hinzufügen/löschen" per htmx allein ersetzt -->
     <section id="interviews" th:fragment="interviews">

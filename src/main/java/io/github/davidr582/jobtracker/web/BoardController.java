@@ -11,7 +11,7 @@ import static io.github.davidr582.jobtracker.application.ApplicationStatus.WITHD
 
 import io.github.davidr582.jobtracker.application.ApplicationFilter;
 import io.github.davidr582.jobtracker.application.ApplicationStatus;
-import io.github.davidr582.jobtracker.application.FollowUpService;
+import io.github.davidr582.jobtracker.followup.FollowUpService;
 import io.github.davidr582.jobtracker.application.JobApplicationService;
 import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
 import io.github.davidr582.jobtracker.common.ConflictException;
