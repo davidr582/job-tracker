@@ -8,6 +8,9 @@ import static io.github.davidr582.jobtracker.application.ApplicationStatus.SCREE
 import static io.github.davidr582.jobtracker.application.ApplicationStatus.WISHLIST;
 import static io.github.davidr582.jobtracker.application.ApplicationStatus.WITHDRAWN;
 
+import io.github.davidr582.jobtracker.activity.Activity;
+import io.github.davidr582.jobtracker.activity.ActivityRepository;
+import io.github.davidr582.jobtracker.activity.ActivityType;
 import io.github.davidr582.jobtracker.application.ApplicationSource;
 import io.github.davidr582.jobtracker.application.ApplicationStatus;
 import io.github.davidr582.jobtracker.application.JobApplication;
@@ -71,6 +74,7 @@ public class DemoDataService {
     private final ContactRepository contacts;
     private final JobApplicationRepository applications;
     private final InterviewRepository interviews;
+    private final ActivityRepository activities;
     private final MailSuggestionRepository suggestions;
     private final PasswordEncoder passwordEncoder;
     private final JdbcClient jdbc;
@@ -79,14 +83,15 @@ public class DemoDataService {
     public DemoDataService(@Value("${jobtracker.demo.email}") String email, UserAccountRepository users,
                            CompanyRepository companies, ContactRepository contacts,
                            JobApplicationRepository applications, InterviewRepository interviews,
-                           MailSuggestionRepository suggestions, PasswordEncoder passwordEncoder,
-                           JdbcClient jdbc, Clock clock) {
+                           ActivityRepository activities, MailSuggestionRepository suggestions,
+                           PasswordEncoder passwordEncoder, JdbcClient jdbc, Clock clock) {
         this.email = email;
         this.users = users;
         this.companies = companies;
         this.contacts = contacts;
         this.applications = applications;
         this.interviews = interviews;
+        this.activities = activities;
         this.suggestions = suggestions;
         this.passwordEncoder = passwordEncoder;
         this.jdbc = jdbc;
@@ -104,7 +109,7 @@ public class DemoDataService {
                 new UserAccount(email, passwordEncoder.encode(UUID.randomUUID().toString()), Role.USER)));
         Long owner = demo.getId();
 
-        // Direkt per SQL löschen: Historie, Tags, Interviews und Kontakte hängen mit
+        // Direkt per SQL löschen: Historie, Tags, Interviews, Aktivitäten und Kontakte hängen mit
         // ON DELETE CASCADE dran und verschwinden in der Datenbank gleich mit.
         int deleted = jdbc.sql("DELETE FROM job_application WHERE owner_id = ?").param(owner).update();
         jdbc.sql("DELETE FROM company WHERE owner_id = ?").param(owner).update();
@@ -197,6 +202,16 @@ public class DemoDataService {
                         "Live-Coding: REST-API mit Tests"),
                 new Interview(backend, at(today.minusDays(58), 15), InterviewType.TECHNICAL, null,
                         "Coding-Challenge besprochen")));
+
+        activities.saveAll(List.of(
+                new Activity(juniorJava, today.minusDays(18), ActivityType.EMAIL,
+                        "Dank für das Kennenlernen geschickt, Termin fürs Fachgespräch angefragt"),
+                new Activity(juniorJava, today.minusDays(5), ActivityType.CALL,
+                        "Jana Petersen: Fachgespräch kommt, Einladung per Mail"),
+                new Activity(versicherung, today.minusDays(7), ActivityType.FOLLOW_UP,
+                        "Nach dem Live-Coding per Mail nach dem Stand gefragt"),
+                new Activity(juniorSe, today.minusDays(4), ActivityType.NOTE,
+                        "Firma nutzt Kotlin im Backend, vorher anschauen")));
 
         // Drei offene Vorschläge "aus Mails", damit die Seite "Aus Mails" etwas zeigt:
         // eine Einladung und eine Absage zu bestehenden Bewerbungen, dazu eine neue Bewerbung.

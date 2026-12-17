@@ -26,9 +26,10 @@ jede Nacht zurückgesetzt. API-Doku: [Swagger UI](https://jobtracker-david.duckd
 
 - **Bewerbungen und Firmen verwalten:** Status-Workflow mit erlaubten Übergängen
   (Merkliste → Beworben → … → Angebot), Verlauf jedes Statuswechsels, Interviews,
-  Ansprechpartner, Tags, Filter und Paging.
-- **Kanban-Board und Statistik:** Bewerbungen pro Woche, Antwortquote, Tage bis zur
-  Rückmeldung, Erfolg nach Quelle.
+  Aktivitäten (Anrufe, Mails, Nachfragen, Notizen), Ansprechpartner, Tags, Filter und Paging.
+- **Kanban-Board und Statistik:** Karten per Drag & Drop verschieben, versehentliche Wechsel
+  rückgängig machen, Hinweis „Nachfassen?“ nach 4 Wochen ohne Bewegung. Dazu Bewerbungen
+  pro Woche, Antwortquote, Tage bis zur Rückmeldung, Erfolg nach Quelle.
 - **Mehrere Nutzer:** Registrierung, Login, Rollen. Jeder sieht nur seine eigenen Daten,
   fremde IDs ergeben 404.
 - **Vorschläge aus Mails:** Ein Agent liest das Postfach und reicht Vorschläge über
@@ -193,7 +194,7 @@ Außerhalb der Profile `dev` und `test` startet die App nur mit diesen Umgebungs
 | Seite | Was |
 |---|---|
 | `/board` | Kanban-Board: eine Spalte pro Status, Karten per Auswahlliste verschieben |
-| `/applications/{id}` | Bewerbung mit Verlauf und Interviews; anlegen und bearbeiten unter `/applications/new` bzw. `.../edit` |
+| `/applications/{id}` | Bewerbung mit Verlauf, Aktivitäten und Interviews; anlegen und bearbeiten unter `/applications/new` bzw. `.../edit` |
 | `/companies` | Firmen mit ihren Bewerbungen und Ansprechpartnern |
 | `/stats` | Kennzahlen und Diagramme (pro Woche, pro Status, Erfolg nach Quelle) |
 | `/suggestions` | **Aus Mails**: Vorschläge des Agenten prüfen und mit einem Klick übernehmen |
@@ -219,7 +220,10 @@ Inline-Skripte, alle Bibliotheken vom eigenen Server statt von einem CDN.
 | GET / PUT / DELETE | `/api/applications/{id}` | Bewerbung lesen, ersetzen, löschen |
 | POST | `/api/applications` | Bewerbung anlegen |
 | PATCH | `/api/applications/{id}/status` | Status wechseln (verbotene Übergänge → 409) |
+| POST | `/api/applications/{id}/status/undo` | Letzten Statuswechsel rückgängig machen |
 | GET | `/api/applications/{id}/history` | Statusverlauf |
+| GET / POST | `/api/applications/{id}/activities` | Aktivitäten einer Bewerbung (neueste zuerst) |
+| DELETE | `/api/applications/{id}/activities/{activityId}` | Aktivität löschen |
 | GET / POST | `/api/applications/{id}/interviews` | Interviews einer Bewerbung |
 | GET / PUT / DELETE | `/api/applications/{id}/interviews/{interviewId}` | Interview lesen, ändern, löschen |
 | GET / POST | `/api/companies` | Firmen auflisten, anlegen |

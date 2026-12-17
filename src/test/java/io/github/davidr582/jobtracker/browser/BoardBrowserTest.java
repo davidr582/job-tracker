@@ -21,6 +21,7 @@ import io.github.davidr582.jobtracker.user.Role;
 import io.github.davidr582.jobtracker.user.UserAccount;
 import io.github.davidr582.jobtracker.user.UserAccountRepository;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -229,6 +230,25 @@ class BoardBrowserTest {
         Assertions.assertThat(statusOf(app)).isEqualTo(ApplicationStatus.APPLIED);
     }
 
+    @Test
+    void detailPage_activity_removesTheFollowUpHintWithoutReload() {
+        ApplicationResponse app = createApplication("Data Engineer", ApplicationStatus.APPLIED,
+                LocalDate.now().minusDays(40));
+        login();
+        page.navigate("/applications/" + app.id());
+        assertThat(page.locator("#follow-up")).containsText("Nachfassen?");
+
+        Locator section = page.locator("#activities");
+        section.getByText("Aktivität eintragen").click();
+        section.getByLabel("Art *").selectOption("FOLLOW_UP");
+        section.getByLabel("Was ist passiert? *").fill("Per Mail nach dem Stand gefragt");
+        section.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Eintragen").setExact(true)).click();
+
+        assertThat(page.locator(".activities li")).containsText("Per Mail nach dem Stand gefragt");
+        assertThat(page.locator("#follow-up")).not().containsText("Nachfassen?");   // htmx "out of band"
+        assertThat(page.locator("#follow-up")).hasCount(1);                         // ersetzt, nicht verdoppelt
+    }
+
     // ------------------------------------------------------------------ Hilfsmethoden
 
     private void login() {
@@ -267,10 +287,14 @@ class BoardBrowserTest {
     }
 
     private ApplicationResponse createApplication(String position, ApplicationStatus status) {
+        return createApplication(position, status, null);
+    }
+
+    private ApplicationResponse createApplication(String position, ApplicationStatus status, LocalDate appliedOn) {
         Long companyId = companies.create(userId,
                 new CompanyRequest("Firma " + UUID.randomUUID(), null, null, null)).id();
         return applications.create(userId, new CreateApplicationRequest(
-                position, companyId, status, null, null, null, null, Set.of()));
+                position, companyId, status, null, null, appliedOn, null, Set.of()));
     }
 
     private ApplicationStatus statusOf(ApplicationResponse app) {

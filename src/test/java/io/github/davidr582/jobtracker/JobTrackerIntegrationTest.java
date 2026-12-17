@@ -290,6 +290,61 @@ class JobTrackerIntegrationTest {
         assertThat(get(base)).hasStatus(HttpStatus.NOT_FOUND);
     }
 
+    // ------------------------------------------------------------------ Aktivitäten
+
+    @Test
+    void activities_createListValidateIsolateDelete() throws Exception {
+        long companyId = idOf(send("POST", "/api/companies", """
+                {"name": "Aktivitäten GmbH"}
+                """), HttpStatus.CREATED);
+        long applicationId = idOf(send("POST", "/api/applications", """
+                {"position": "Dev", "companyId": %d, "status": "APPLIED"}
+                """.formatted(companyId)), HttpStatus.CREATED);
+        String base = "/api/applications/" + applicationId + "/activities";
+
+        MvcTestResult created = send("POST", base, """
+                {"occurredOn": "2026-12-01", "type": "CALL", "text": "  Recruiterin angerufen  "}
+                """);
+        long activityId = idOf(created, HttpStatus.CREATED);
+        assertThat(created)
+                .hasHeader("Location", "http://localhost" + base + "/" + activityId)
+                .bodyJson().extractingPath("$.text").isEqualTo("Recruiterin angerufen");   // Leerzeichen weg
+
+        // Neueste zuerst
+        idOf(send("POST", base, """
+                {"occurredOn": "2026-12-05", "type": "NOTE", "text": "Gehalt recherchiert"}
+                """), HttpStatus.CREATED);
+        assertThat(get(base)).hasStatusOk().bodyJson()
+                .extractingPath("$[*].type").asArray().containsExactly("NOTE", "CALL");
+
+        // Ungültig: Text leer, Datum in der Zukunft, Typ fehlt
+        assertThat(send("POST", base, """
+                {"occurredOn": "2026-12-01", "type": "CALL", "text": " "}
+                """)).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(send("POST", base, """
+                {"occurredOn": "2099-01-01", "type": "CALL", "text": "Zukunft"}
+                """)).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(send("POST", base, """
+                {"occurredOn": "2026-12-01", "text": "ohne Typ"}
+                """)).hasStatus(HttpStatus.BAD_REQUEST);
+
+        // Fremder Nutzer: weder lesen noch anlegen noch löschen
+        String owner = bearer;
+        bearer = registerAndLogin(uniqueEmail());
+        assertThat(get(base)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(send("POST", base, """
+                {"occurredOn": "2026-12-01", "type": "CALL", "text": "fremd"}
+                """)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(delete(base + "/" + activityId)).hasStatus(HttpStatus.NOT_FOUND);
+        bearer = owner;
+
+        assertThat(delete(base + "/" + activityId)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(delete(base + "/" + activityId)).hasStatus(HttpStatus.NOT_FOUND);
+        // Mit der Bewerbung verschwinden auch die übrigen Einträge (ON DELETE CASCADE)
+        assertThat(delete("/api/applications/" + applicationId)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(get(base)).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
     // ------------------------------------------------------------------ Kontakte
 
     @Test
@@ -662,6 +717,8 @@ class JobTrackerIntegrationTest {
                         "/api/applications",
                         "/api/applications/{id}",
                         "/api/admin/users",
+                        "/api/applications/{applicationId}/activities",
+                        "/api/applications/{applicationId}/activities/{id}",
                         "/api/applications/{applicationId}/interviews",
                         "/api/applications/{applicationId}/interviews/{id}",
                         "/api/applications/{id}/history",

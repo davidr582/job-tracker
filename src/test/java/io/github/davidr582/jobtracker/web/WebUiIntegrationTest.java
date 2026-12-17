@@ -7,6 +7,9 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 
 import io.github.davidr582.jobtracker.FixedClockTestConfig;
 import io.github.davidr582.jobtracker.TestcontainersConfiguration;
+import io.github.davidr582.jobtracker.activity.ActivityService;
+import io.github.davidr582.jobtracker.activity.ActivityType;
+import io.github.davidr582.jobtracker.activity.dto.ActivityRequest;
 import io.github.davidr582.jobtracker.application.ApplicationStatus;
 import io.github.davidr582.jobtracker.application.JobApplicationService;
 import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
@@ -67,6 +70,8 @@ class WebUiIntegrationTest {
     InterviewService interviews;
     @Autowired
     ContactService contacts;
+    @Autowired
+    ActivityService activities;
 
     private AppUser me;
 
@@ -273,6 +278,73 @@ class WebUiIntegrationTest {
                 .contains("Seit 39 Tagen hat sich bei dieser Bewerbung nichts getan");
         assertThat(mvc.get().uri("/applications/{id}", recent.id()).with(as(me))).bodyText()
                 .doesNotContain("Nachfassen");
+    }
+
+    // ------------------------------------------------------------------ Aktivitäten
+
+    @Test
+    void activity_addViaHtmx_showsIt_andClearsTheFollowUpHintOutOfBand() throws Exception {
+        ApplicationResponse app = createApplication(me, "Still", ApplicationStatus.APPLIED, LocalDate.of(2026, 11, 1));
+        assertThat(mvc.get().uri("/applications/{id}", app.id()).with(as(me))).bodyText()
+                .contains("Nachfassen?", "Aktivitäten", "Noch nichts eingetragen");
+
+        MvcTestResult result = mvc.post().uri("/applications/{id}/activities", app.id()).with(as(me)).with(csrf())
+                .header("HX-Request", "true")
+                .param("occurredOn", "2026-12-09").param("type", "CALL").param("text", "Recruiterin angerufen")
+                .exchange();
+
+        assertThat(result).hasStatusOk().bodyText()
+                .startsWith("<section id=\"activities\"")
+                .contains("Recruiterin angerufen", "09.12.2026", "Anruf")
+                // Der Hinweis oben wird "out of band" mit ersetzt, jetzt leer
+                .contains("id=\"follow-up\" hx-swap-oob=\"true\"")
+                .doesNotContain("Nachfassen?");
+        String board = mvc.get().uri("/board").with(as(me)).exchange().getResponse().getContentAsString();
+        assertThat(cardOf(board, app.id())).doesNotContain("Nachfassen");
+    }
+
+    @Test
+    void activity_noteIsNoContact_soTheHintStays() {
+        ApplicationResponse app = createApplication(me, "Notiz", ApplicationStatus.APPLIED, LocalDate.of(2026, 11, 1));
+
+        assertThat(mvc.post().uri("/applications/{id}/activities", app.id()).with(as(me)).with(csrf())
+                .header("HX-Request", "true")
+                .param("occurredOn", "2026-12-09").param("type", "NOTE").param("text", "Gehalt recherchiert"))
+                .hasStatusOk().bodyText().contains("Gehalt recherchiert", "Nachfassen? Seit 39 Tagen");
+    }
+
+    @Test
+    void activity_invalidInput_keepsTheFormOpenWithErrors_withAndWithoutJavaScript() {
+        ApplicationResponse app = createApplication(me, "Fehler", ApplicationStatus.APPLIED);
+
+        assertThat(mvc.post().uri("/applications/{id}/activities", app.id()).with(as(me)).with(csrf())
+                .header("HX-Request", "true")
+                .param("occurredOn", "2026-12-09").param("type", "CALL").param("text", "  "))
+                .hasStatusOk().bodyText()
+                .contains("<details open", "aria-invalid=\"true\"")
+                .doesNotContain("<html");
+        assertThat(mvc.post().uri("/applications/{id}/activities", app.id()).with(as(me)).with(csrf())
+                .param("occurredOn", "2099-01-01").param("type", "CALL").param("text", "Zukunft"))
+                .hasStatusOk().bodyText()
+                .contains("<html", "<details open", "Zukunft");   // ganze Seite, Eingabe bleibt stehen
+        assertThat(activities.findAll(me.id(), app.id())).isEmpty();
+    }
+
+    @Test
+    void activity_deleteViaHtmx_andWithoutJavaScript() {
+        ApplicationResponse app = createApplication(me, "Löschen", ApplicationStatus.APPLIED);
+        Long first = activities.create(me.id(), app.id(),
+                new ActivityRequest(LocalDate.of(2026, 12, 1), ActivityType.EMAIL, "Unterlagen geschickt")).id();
+        Long second = activities.create(me.id(), app.id(),
+                new ActivityRequest(LocalDate.of(2026, 12, 2), ActivityType.NOTE, "Notiz")).id();
+
+        assertThat(mvc.post().uri("/applications/{a}/activities/{x}/delete", app.id(), first).with(as(me))
+                .with(csrf()).header("HX-Request", "true"))
+                .hasStatusOk().bodyText().doesNotContain("Unterlagen geschickt").contains("Notiz");
+        assertThat(mvc.post().uri("/applications/{a}/activities/{x}/delete", app.id(), second).with(as(me))
+                .with(csrf()))
+                .hasStatus3xxRedirection().hasRedirectedUrl("/applications/" + app.id());
+        assertThat(activities.findAll(me.id(), app.id())).isEmpty();
     }
 
     /** Das HTML einer Karte, von ihrem Anfang bis zum Ende des article-Elements. */

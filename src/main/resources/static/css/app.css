@@ -46,6 +46,15 @@ button.small, a.small[role="button"] { padding: 0.25rem 0.6rem; font-size: 0.85r
 .follow-up { margin: 0.4rem 0 0; font-size: 0.75rem; color: #7a4f00; background: #fff4d6; padding: 0.1rem 0.45rem; border-radius: var(--pico-border-radius); display: inline-block; }
 .notice.follow-up-notice { background: #fff4d6; color: #5c3b00; margin-bottom: 1rem; }
 
+/* Aktivitäten auf der Detailseite: neueste oben */
+.activities { list-style: none; padding: 0; }
+.activities li { list-style: none; display: grid; grid-template-columns: 8rem 1fr auto; gap: 0.75rem; align-items: start;
+    padding: 0.6rem 0; border-bottom: 1px solid var(--pico-muted-border-color); }
+.activities li > div { display: flex; flex-direction: column; gap: 0.2rem; align-items: flex-start; }
+.activities p { margin: 0; }
+.activity-NOTE { background: var(--pico-muted-border-color); }
+@media (max-width: 576px) { .activities li { grid-template-columns: 1fr; } }
+
 /* Hinweis "… → Interview [Rückgängig]" */
 .notice.moved { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .notice.moved form { margin: 0; }
