@@ -20,6 +20,8 @@ import io.github.davidr582.jobtracker.security.AppUserDetailsService;
 import io.github.davidr582.jobtracker.user.Role;
 import io.github.davidr582.jobtracker.user.UserAccount;
 import io.github.davidr582.jobtracker.user.UserAccountRepository;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -249,6 +251,34 @@ class WebUiIntegrationTest {
                 .doesNotContain("Letzten Wechsel rückgängig");
         assertThat(mvc.post().uri("/applications/{id}/status/undo", app.id()).with(as(me)).with(csrf()))
                 .hasStatus3xxRedirection().flash().containsKey("error");
+    }
+
+    @Test
+    void board_andDetail_flagApplicationsWithoutActivityForFourWeeks() throws Exception {
+        // Feste Uhr in den Tests: heute ist der 10.12.2026
+        ApplicationResponse quiet = createApplication(me, "Still", ApplicationStatus.APPLIED, LocalDate.of(2026, 11, 1));
+        ApplicationResponse recent = createApplication(me, "Frisch", ApplicationStatus.APPLIED, LocalDate.of(2026, 11, 20));
+        ApplicationResponse moved = createApplication(me, "Bewegt", ApplicationStatus.APPLIED, LocalDate.of(2026, 10, 1));
+        applications.changeStatus(me.id(), moved.id(), ApplicationStatus.INTERVIEW, null);   // heute
+        ApplicationResponse done = createApplication(me, "Erledigt", ApplicationStatus.REJECTED, LocalDate.of(2026, 9, 1));
+        ApplicationResponse wish = createApplication(me, "Merken", ApplicationStatus.WISHLIST, LocalDate.of(2026, 9, 1));
+
+        String html = mvc.get().uri("/board").with(as(me)).exchange().getResponse().getContentAsString();
+
+        assertThat(cardOf(html, quiet.id())).contains("Nachfassen? Seit 39 Tagen still");
+        for (ApplicationResponse notOverdue : List.of(recent, moved, done, wish)) {
+            assertThat(cardOf(html, notOverdue.id())).as(notOverdue.position()).doesNotContain("Nachfassen");
+        }
+        assertThat(mvc.get().uri("/applications/{id}", quiet.id()).with(as(me))).bodyText()
+                .contains("Seit 39 Tagen hat sich bei dieser Bewerbung nichts getan");
+        assertThat(mvc.get().uri("/applications/{id}", recent.id()).with(as(me))).bodyText()
+                .doesNotContain("Nachfassen");
+    }
+
+    /** Das HTML einer Karte, von ihrem Anfang bis zum Ende des article-Elements. */
+    private static String cardOf(String html, Long id) {
+        String rest = html.substring(html.indexOf("id=\"card-" + id + "\""));
+        return rest.substring(0, rest.indexOf("</article>"));
     }
 
     @Test
@@ -509,9 +539,14 @@ class WebUiIntegrationTest {
     }
 
     private ApplicationResponse createApplication(AppUser owner, String position, ApplicationStatus status) {
+        return createApplication(owner, position, status, null);
+    }
+
+    private ApplicationResponse createApplication(AppUser owner, String position, ApplicationStatus status,
+                                                  LocalDate appliedOn) {
         Long companyId = companies.create(owner.id(),
                 new CompanyRequest("Firma " + UUID.randomUUID(), null, null, null)).id();
         return applications.create(owner.id(), new CreateApplicationRequest(
-                position, companyId, status, null, null, null, null, Set.of()));
+                position, companyId, status, null, null, appliedOn, null, Set.of()));
     }
 }

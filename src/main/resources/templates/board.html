@@ -66,6 +66,10 @@
                          th:text="'Beworben am ' + ${#temporals.format(app.appliedOn, 'dd.MM.yyyy')}"></div>
                     <mark th:if="${col.status == null}" th:text="#{status.__${app.status}__}"
                           th:class="'status-' + ${app.status}"></mark>
+                    <!-- Seit Wochen still? (FollowUpService, Standard 28 Tage) -->
+                    <p th:if="${overdue[app.id]}" class="follow-up"
+                       th:title="'Seit ' + ${overdue[app.id]} + ' Tagen keine Bewegung'"
+                       th:text="'Nachfassen? Seit ' + ${overdue[app.id]} + ' Tagen still'">Nachfassen?</p>
                     <ul class="tags" th:unless="${app.tags.isEmpty()}">
                         <li th:each="tag : ${app.tags}" th:text="${tag}">tag</li>
                     </ul>

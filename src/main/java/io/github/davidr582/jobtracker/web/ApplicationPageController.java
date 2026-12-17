@@ -2,6 +2,7 @@ package io.github.davidr582.jobtracker.web;
 
 import io.github.davidr582.jobtracker.application.ApplicationSource;
 import io.github.davidr582.jobtracker.application.ApplicationStatus;
+import io.github.davidr582.jobtracker.application.FollowUpService;
 import io.github.davidr582.jobtracker.application.JobApplicationService;
 import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
 import io.github.davidr582.jobtracker.common.ConflictException;
@@ -42,9 +43,12 @@ public class ApplicationPageController {
     private final InterviewService interviews;
     private final RecordValidation validation;
     private final UiFormat uiFormat;
+    private final FollowUpService followUps;
 
     public ApplicationPageController(JobApplicationService applications, CompanyService companies,
-                                     InterviewService interviews, RecordValidation validation, UiFormat uiFormat) {
+                                     InterviewService interviews, RecordValidation validation, UiFormat uiFormat,
+                                     FollowUpService followUps) {
+        this.followUps = followUps;
         this.applications = applications;
         this.companies = companies;
         this.interviews = interviews;
@@ -58,6 +62,7 @@ public class ApplicationPageController {
     String detail(@AuthenticationPrincipal AppUser user, @PathVariable Long id, Model model) {
         model.addAttribute("app", applications.findById(user.id(), id));
         model.addAttribute("history", applications.history(user.id(), id));
+        model.addAttribute("quietDays", followUps.overdue(user.id()).get(id));
         addInterviews(user, id, model, new InterviewForm());
         return "applications/detail";
     }
@@ -186,6 +191,7 @@ public class ApplicationPageController {
     private String detailWithInterviewErrors(AppUser user, Long id, Model model) {
         model.addAttribute("app", applications.findById(user.id(), id));
         model.addAttribute("history", applications.history(user.id(), id));
+        model.addAttribute("quietDays", followUps.overdue(user.id()).get(id));
         model.addAttribute("interviews", interviews.findAll(user.id(), id));
         model.addAttribute("interviewTypes", InterviewType.values());
         return "applications/detail";

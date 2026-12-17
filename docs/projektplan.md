@@ -126,11 +126,20 @@ ohne das Passwort zu kennen und ohne etwas ungefragt zu ändern
 
 Keine Pflicht. Jedes Feature ist für sich abgeschlossen, Reihenfolge nach Lust.
 
-- [ ] Agent regelmäßig laufen lassen (z. B. nächtlich per Zeitplan), der die
-      Vorschläge über die API aus Etappe 8 einreicht
+- [x] Agent regelmäßig laufen lassen (z. B. nächtlich per Zeitplan), der die
+      Vorschläge über die API aus Etappe 8 einreicht (läuft seit 10.12.2026 jede Nacht um 3 Uhr)
 - [ ] Domain Events / Änderungsprotokoll ("Was hat der Agent wann geändert?")
 - [ ] Erinnerungen per `@Scheduled` und Mail (Mailpit), z. B. "seit 14 Tagen keine Antwort"
 - [ ] Kalender-Export (.ics) der Interviews
 - [ ] KI-Import von Stellenanzeigen mit Spring AI
 - [ ] Redis-Caching mit Messung
 - [ ] Virtual Threads + Lasttest
+
+## Etappe 11: Alltag & Absicherung
+
+Ausgewählt aus einer Ideensammlung. Jeder Punkt ist ein eigener PR, Issue #24.
+
+- [x] Überfällig-Markierung: seit 4 Wochen nichts passiert → Hinweis „Nachfassen?“
+- [ ] Browser-Tests in der CI (Playwright): Board mit Drag & Drop und Rückgängig, Login, Anlegen
+- [ ] Aktivitäten-Verlauf: datierte Einträge je Bewerbung (Anruf, Mail, Notiz …)
+- [ ] Schutz gegen Passwort-Raten: Login nach mehreren Fehlversuchen vorübergehend sperren

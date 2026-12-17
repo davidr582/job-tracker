@@ -1,5 +1,6 @@
 package io.github.davidr582.jobtracker.application;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -43,6 +44,21 @@ public interface JobApplicationRepository extends JpaRepository<JobApplication, 
             order by count(a) desc, t asc
             """)
     List<TagUsage> countTagsByOwner(@Param("ownerId") Long ownerId);
+
+    /**
+     * Für {@link FollowUpService}: pro Bewerbung in einem der Status das Bewerbungsdatum
+     * und der letzte Statuswechsel. {@code left join}, damit auch Bewerbungen ohne
+     * Statuswechsel dabei sind (dann ist {@code max(s.changedAt)} leer).
+     */
+    @Query("""
+            select a.id as id, a.appliedOn as appliedOn, max(s.changedAt) as lastStatusChange,
+                   a.createdAt as createdAt
+            from JobApplication a left join a.statusChanges s
+            where a.ownerId = :ownerId and a.status in :statuses
+            group by a.id, a.appliedOn, a.createdAt
+            """)
+    List<LastActivity> findLastActivities(@Param("ownerId") Long ownerId,
+                                          @Param("statuses") Collection<ApplicationStatus> statuses);
 
     /** Eine Bewerbung, aber nur, wenn sie diesem Nutzer gehört. Sonst leer, also 404. */
     @EntityGraph(attributePaths = "company")

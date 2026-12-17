@@ -42,6 +42,10 @@ button.small, a.small[role="button"] { padding: 0.25rem 0.6rem; font-size: 0.85r
 .dragging .dropzones { display: grid; }
 .dropzone { padding: 0.6rem; text-align: center; font-size: 0.85rem; border-radius: var(--pico-border-radius); background: var(--pico-background-color); color: var(--pico-muted-color); }
 .dropzone.drop-ok { color: inherit; }
+/* "Nachfassen?": seit Wochen keine Bewegung (FollowUpService) */
+.follow-up { margin: 0.4rem 0 0; font-size: 0.75rem; color: #7a4f00; background: #fff4d6; padding: 0.1rem 0.45rem; border-radius: var(--pico-border-radius); display: inline-block; }
+.notice.follow-up-notice { background: #fff4d6; color: #5c3b00; margin-bottom: 1rem; }
+
 /* Hinweis "… → Interview [Rückgängig]" */
 .notice.moved { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .notice.moved form { margin: 0; }

@@ -11,6 +11,7 @@ import static io.github.davidr582.jobtracker.application.ApplicationStatus.WITHD
 
 import io.github.davidr582.jobtracker.application.ApplicationFilter;
 import io.github.davidr582.jobtracker.application.ApplicationStatus;
+import io.github.davidr582.jobtracker.application.FollowUpService;
 import io.github.davidr582.jobtracker.application.JobApplicationService;
 import io.github.davidr582.jobtracker.application.dto.ApplicationResponse;
 import io.github.davidr582.jobtracker.common.ConflictException;
@@ -83,14 +84,16 @@ public class BoardController {
     }
 
     private final JobApplicationService applications;
+    private final FollowUpService followUps;
 
-    public BoardController(JobApplicationService applications) {
+    public BoardController(JobApplicationService applications, FollowUpService followUps) {
         this.applications = applications;
+        this.followUps = followUps;
     }
 
     @GetMapping
     String board(@AuthenticationPrincipal AppUser user, Model model) {
-        model.addAttribute("columns", columns(user.id()));
+        addBoard(user, model);
         return "board";
     }
 
@@ -139,7 +142,7 @@ public class BoardController {
     private String respond(AppUser user, String htmxRequest, Moved moved, String error,
                            Model model, RedirectAttributes redirect) {
         if (htmxRequest != null) {
-            model.addAttribute("columns", columns(user.id()));
+            addBoard(user, model);
             model.addAttribute("moved", moved);
             model.addAttribute("error", error);
             return "board :: board";   // nur das Fragment th:fragment="board"
@@ -152,6 +155,12 @@ public class BoardController {
             redirect.addFlashAttribute("error", error);
         }
         return "redirect:/board";
+    }
+
+    /** Spalten und die überfälligen Karten (ID → Tage ohne Aktivität) für "Nachfassen?". */
+    private void addBoard(AppUser user, Model model) {
+        model.addAttribute("columns", columns(user.id()));
+        model.addAttribute("overdue", followUps.overdue(user.id()));
     }
 
     private List<Column> columns(Long ownerId) {
