@@ -108,6 +108,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(problem);
     }
 
+    /**
+     * 429 Too Many Requests, z. B. Login nach zu vielen Fehlversuchen gesperrt.
+     * {@code Retry-After} nennt die Sekunden bis zum nächsten erlaubten Versuch
+     * (aufgerundet, damit ein Client nicht eine Sekunde zu früh wieder anklopft).
+     */
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ProblemDetail> handleTooManyRequests(TooManyRequestsException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
+        problem.setTitle("Zu viele Versuche");
+        long seconds = Math.max(1, ex.retryAfter().toSeconds() + (ex.retryAfter().toNanosPart() > 0 ? 1 : 0));
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, Long.toString(seconds))
+                .body(problem);
+    }
+
     /** 403 Forbidden: angemeldet, aber ohne die nötige Rolle (z. B. kein ADMIN). */
     @ExceptionHandler(AccessDeniedException.class)
     public ProblemDetail handleAccessDenied(AccessDeniedException ex) {

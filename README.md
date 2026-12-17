@@ -31,7 +31,8 @@ jede Nacht zurückgesetzt. API-Doku: [Swagger UI](https://jobtracker-david.duckd
   rückgängig machen, Hinweis „Nachfassen?“ nach 4 Wochen ohne Bewegung. Dazu Bewerbungen
   pro Woche, Antwortquote, Tage bis zur Rückmeldung, Erfolg nach Quelle.
 - **Mehrere Nutzer:** Registrierung, Login, Rollen. Jeder sieht nur seine eigenen Daten,
-  fremde IDs ergeben 404.
+  fremde IDs ergeben 404. Nach 5 falschen Passwörtern ist der Login 15 Minuten gesperrt
+  ([ADR 0005](docs/adr/0005-login-sperre-pro-email-und-ip.md)).
 - **Vorschläge aus Mails:** Ein Agent liest das Postfach und reicht Vorschläge über
   ein eingeschränktes API-Token ein. Übernommen wird erst nach Bestätigung
   ([Anleitung](docs/mail-agent.md), [Begründung](docs/adr/0003-agent-macht-nur-vorschlaege.md)).
@@ -85,6 +86,7 @@ Wichtige Entscheidungen mit Begründung und verworfenen Alternativen stehen als
 2. [Weboberfläche serverseitig mit Thymeleaf und htmx statt Single-Page-App](docs/adr/0002-server-rendering-mit-htmx.md)
 3. [Der Mail-Agent macht nur Vorschläge, ein Mensch entscheidet](docs/adr/0003-agent-macht-nur-vorschlaege.md)
 4. [Betrieb auf einer kostenlosen VM mit Docker Compose und Caddy](docs/adr/0004-betrieb-auf-gratis-vm.md)
+5. [Login-Sperre pro E-Mail und IP, im Arbeitsspeicher](docs/adr/0005-login-sperre-pro-email-und-ip.md)
 
 ## Tech-Stack und warum
 
@@ -202,7 +204,7 @@ Außerhalb der Profile `dev` und `test` startet die App nur mit diesen Umgebungs
 
 Alles funktioniert auch ohne JavaScript; htmx tauscht nur an einzelnen Stellen
 (Statuswechsel auf dem Board, Interviews) einen Ausschnitt der Seite aus. Login per
-Formular mit Session-Cookie und CSRF-Schutz, strenge Content-Security-Policy ohne
+Formular mit Session-Cookie, CSRF-Schutz und Sperre nach zu vielen Fehlversuchen, strenge Content-Security-Policy ohne
 Inline-Skripte, alle Bibliotheken vom eigenen Server statt von einem CDN.
 
 ## API im Überblick
