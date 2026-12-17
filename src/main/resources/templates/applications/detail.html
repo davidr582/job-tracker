@@ -6,6 +6,10 @@
 <main class="container">
     <p th:if="${error}" class="notice error" role="alert" th:text="${error}"></p>
 
+    <p th:if="${quietDays}" class="notice follow-up-notice"
+       th:text="'Nachfassen? Seit ' + ${quietDays} + ' Tagen hat sich bei dieser Bewerbung nichts getan. '
+                + 'Vielleicht eine kurze Nachfrage per Mail oder Telefon.'"></p>
+
     <hgroup>
         <h1 th:text="${app.position}">Position</h1>
         <p th:text="${app.company.name}">Firma</p>
