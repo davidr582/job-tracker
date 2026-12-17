@@ -167,6 +167,17 @@
 			<artifactId>spring-boot-starter-security-oauth2-resource-server-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!--
+			Playwright steuert einen echten Browser (Chromium) für die Browser-Tests im
+			Paket "browser". Beim ersten Lauf lädt es den Browser selbst herunter
+			(~150 MB, landet im Benutzerordner unter ms-playwright).
+		-->
+		<dependency>
+			<groupId>com.microsoft.playwright</groupId>
+			<artifactId>playwright</artifactId>
+			<version>1.66.0</version>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
